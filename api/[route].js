@@ -1,1 +1,1 @@
-export { app as default } from '../server/app.mjs'
+export { app as default } from '../backend/app.mjs'

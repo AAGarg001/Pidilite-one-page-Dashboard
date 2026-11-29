@@ -1,10 +1,10 @@
 # Pidilite | Plastic Procurement Dashboard
 
-A local, single-page procurement dashboard for the supplied workbook. It uses React, Vite, Express and MongoDB. The dashboard reads FY-level and grouped aggregates from MongoDB.
+A single-page procurement dashboard for the supplied workbook. The React and Vite app lives in `frontend/`. The Express API and MongoDB importer live in `backend/`. Vercel uses `api/` to serve the Express routes.
 
 ## Run locally on Windows
 
-Requirements are Node.js 22.13 or later, npm, and a running MongoDB server. Execute from this folder in PowerShell.
+Use Node.js 24 and npm. Run these commands from the repository root. After copying the template, set `MONGODB_URI` in the ignored `.env` file to the Atlas connection string for `pidilite_procurement` before running the import.
 
 ```powershell
 npm.cmd ci
@@ -14,9 +14,15 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Open http://127.0.0.1:4173/dashboard. The default database is `pidilite_procurement` on local MongoDB. Change `MONGODB_URI` in `.env` if needed. For hot reload, keep the API running on port 4173 and run `npm.cmd run dev` in a second terminal.
+Open http://127.0.0.1:4173/dashboard. For hot reload, keep the API running on port 4173 and run `npm.cmd run dev` in a second terminal.
 
 The API binds to loopback. This workspace started without an authentication system. A shared deployment requires access controls suitable for internal vendor data. Store the workbook outside the project and keep the database URI on the server.
+
+## CI and deployment
+
+GitHub Actions runs lint, TypeScript, the frontend build, and an API module smoke check on pull requests and pushes to `main`. CI uses no Atlas credentials or workbook. The connected Vercel project deploys `main` from the repository root and also runs lint and TypeScript as part of its build.
+
+Set `MONGODB_URI` as a Production secret in Vercel and redeploy after changing it. Import the workbook separately with `npm run import` so only the Atlas database receives the records. Use a read-only Atlas account for the deployed dashboard when the importer has its own credentials.
 
 ## Verification
 

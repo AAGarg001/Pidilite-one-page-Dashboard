@@ -4,12 +4,13 @@
   "description": "",
   "scripts": {
     "test": "playwright test",
-    "dev": "vite --host 127.0.0.1",
-    "start": "node server/index.mjs",
-    "import": "node server/import.mjs",
-    "build": "vite build",
-    "typecheck": "tsc",
-    "lint": "eslint src server"
+    "dev": "vite frontend --host 127.0.0.1",
+    "start": "node backend/index.mjs",
+    "import": "node backend/import.mjs",
+    "build": "vite build frontend",
+    "typecheck": "tsc -p frontend/tsconfig.json",
+    "lint": "eslint frontend/src backend api",
+    "check": "npm run lint && npm run typecheck"
   },
   "keywords": [],
   "author": "",

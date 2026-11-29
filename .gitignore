@@ -10,3 +10,4 @@ details.txt
 artifacts/
 .env.*
 !.env.example
+.vercel/
