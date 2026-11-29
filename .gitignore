@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+*.xlsx
+artifacts/*.png
+artifacts/build.log
+artifacts/test-results/
+__pycache__/
+details.txt
+artifacts/
+.env.*
+!.env.example

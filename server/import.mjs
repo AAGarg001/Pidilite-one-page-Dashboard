@@ -1,0 +1,137 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { basename } from 'node:path'
+import ExcelJS from 'exceljs'
+import mongoose from 'mongoose'
+import { connect, db, decimal } from './db.mjs'
+
+const source = 'GRN Dump from Apr-Mar 25 - 26'
+const headers = ['GRN date', 'GRN Month', 'Vendor Name', 'Vendor Code', 'Vendor Number', 'Final EPR Category', 'Plastic Quantity (in MT)', 'Recycled qty (in MT)']
+const [file] = process.argv.slice(2)
+if (!file) throw new Error('Usage: npm run import -- path/to/workbook.xlsx')
+
+const hash = createHash('sha256')
+for await (const chunk of createReadStream(file)) hash.update(chunk)
+const version = hash.digest('hex') + ':3'
+function read(cell) {
+  if (cell.type === ExcelJS.ValueType.Formula) return cell.result ?? null
+  const value = cell.value
+  if (value && typeof value === 'object' && ('formula' in value || 'sharedFormula' in value)) return value.result ?? null
+  return value
+}
+const dateFrom = (value, date1904) => {
+  if (value instanceof Date) return Number.isFinite(+value) ? value : null
+  if (typeof value === 'number' && value >= 0 && value <= 2958465) {
+    return new Date((Math.floor(value) - (date1904 ? 24107 : 25569)) * 86400000)
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(value)
+    if (Number.isFinite(+date) && date.toISOString().startsWith(value)) return date
+  }
+  return null
+}
+const clean = value => value == null ? '' : String(value).trim()
+const mappings = new Map([['Cat I', 'Category I'], ['II', 'Category II'], ['III', 'Category III']])
+const ids = new Map()
+const names = new Map()
+function associate(map, key, value) {
+  if (!key || !value) return
+  if (!map.has(key)) map.set(key, new Set())
+  map.get(key).add(value)
+}
+const audit = {
+  accepted: 0, empty: 0, invalidDate: 0, invalidDateWithQuantity: 0, monthMismatch: 0,
+  missing: { plastic: 0, recycled: 0 }, invalid: { plastic: 0, recycled: 0 },
+  textZero: { plastic: 0, recycled: 0 }, negative: { plastic: 0, recycled: 0 },
+}
+function quantity(value, metric) {
+  const input = clean(value)
+  if (!input) { audit.missing[metric]++; return null }
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(input)) { audit.invalid[metric]++; return null }
+  try {
+    const parsed = decimal(input)
+    if (Number(input) === 0 && typeof value === 'string') audit.textZero[metric]++
+    if (Number(input) < 0) audit.negative[metric]++
+    return parsed
+  } catch { audit.invalid[metric]++; return null }
+}
+await connect()
+const datasets = db().collection('datasets')
+const next = 'grn_' + randomUUID().replaceAll('-', '')
+let published = false
+try {
+  const active = await datasets.findOne({ _id: 'active' })
+  if (active?.version === version) {
+    console.log('Workbook is already active. No additional rows imported.')
+  } else {
+    const collection = db().collection(next)
+    const workbook = new ExcelJS.stream.xlsx.WorkbookReader(file, { sharedStrings: 'cache', styles: 'cache', worksheets: 'emit' })
+    const periods = new Set()
+    let columns
+    let batch = []
+    let minDate
+    let maxDate
+    for await (const sheet of workbook) {
+      if (sheet.name !== source) { for await (const row of sheet) { void row } continue }
+      for await (const row of sheet) {
+        if (!columns) {
+          const values = row.values
+          columns = headers.map(header => values.indexOf(header))
+          if (columns.some(index => index < 1)) throw new Error('Source sheet is missing required columns')
+          continue
+        }
+        if (!row.hasValues) { audit.empty++; continue }
+        const [dateValue, monthValue, vendorValue, codeValue, numberValue, categoryValue, plasticValue, recycledValue] = columns.map(index => read(row.getCell(index)))
+        const date = dateFrom(dateValue, workbook.properties?.date1904)
+        if (!date) {
+          audit.invalidDate++
+          if (clean(plasticValue) || clean(recycledValue)) audit.invalidDateWithQuantity++
+          continue
+        }
+        const iso = date.toISOString().slice(0, 10)
+        const month = date.getUTCMonth() + 1
+        const reference = clean(monthValue)
+        if (reference && Number(reference) !== month && reference.toLowerCase() !== date.toLocaleString('en', { month: 'short', timeZone: 'UTC' }).toLowerCase()) audit.monthMismatch++
+        const fy = date.getUTCFullYear() - Number(month < 4)
+        const categoryRaw = clean(categoryValue)
+        const vendor = clean(vendorValue) || '(Blank vendor)'
+        const code = clean(codeValue)
+        const number = clean(numberValue)
+        for (const id of [code && 'code:' + code, number && 'number:' + number]) {
+          associate(ids, id, vendor)
+          associate(names, vendor, id)
+        }
+        periods.add(fy)
+        minDate = !minDate || iso < minDate ? iso : minDate
+        maxDate = !maxDate || iso > maxDate ? iso : maxDate
+        batch.push({
+          line: row.number, date: iso, month: iso.slice(0, 7), fy, vendor, code, number,
+          category: mappings.get(categoryRaw) || categoryRaw || '(Blank category)', categoryRaw,
+          plastic: quantity(plasticValue, 'plastic'), recycled: quantity(recycledValue, 'recycled'),
+        })
+        audit.accepted++
+        if (batch.length === 3000) { await collection.insertMany(batch); batch = [] }
+      }
+    }
+    if (!columns || !audit.accepted) throw new Error('No valid source rows found')
+    if (batch.length) await collection.insertMany(batch)
+    await collection.createIndex({ fy: 1, month: 1, category: 1, vendor: 1 })
+    const metadata = {
+      version, collection: next, filename: basename(file), source, importedAt: new Date(),
+      minDate, maxDate, years: [...periods].sort((a, b) => b - a),
+      audit: { ...audit,
+        idsWithMultipleNames: [...ids.values()].filter(values => values.size > 1).length,
+        namesWithMultipleCodesOrNumbers: [...names.values()].filter(values => {
+          const list = [...values]
+          return ['code:', 'number:'].some(prefix => list.filter(value => value.startsWith(prefix)).length > 1)
+        }).length,
+      },
+    }
+    await datasets.replaceOne({ _id: 'active' }, { _id: 'active', ...metadata }, { upsert: true })
+    published = true
+    console.log(JSON.stringify({ ...metadata, collection: undefined }, null, 2))
+  }
+} finally {
+  if (!published) await db().collection(next).drop().catch(() => {})
+  await mongoose.disconnect()
+}
