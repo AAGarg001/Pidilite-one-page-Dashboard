@@ -20,6 +20,38 @@ export async function exportDashboard(element: HTMLElement, fy: number, type: 'p
     onclone: async document => {
       const main = document.getElementById(element.id)!
       main.querySelectorAll('[data-export-hide], details:not([open])').forEach(node => node.remove())
+      const style = document.createElement('style')
+      style.textContent = `
+        #dashboard-report *, #dashboard-report *::before, #dashboard-report *::after {
+          animation: none !important;
+          transition: none !important;
+          letter-spacing: normal !important;
+        }
+        #dashboard-report .donut-total { opacity: 1 !important; }
+      `
+      document.head.append(style)
+      if (type === 'pdf') {
+        main.querySelectorAll('footer, .controls, .segmented, .chips, .explorer-picker, .explorer-supplier, .pivot-footer button, .chart-values summary').forEach(node => node.remove())
+        const filters = main.querySelector<HTMLElement>('.pivot-tools')
+        if (filters) {
+          const applied = document.createElement('p')
+          applied.className = 'pivot-note'
+          applied.textContent = filters.dataset.exportFilters ?? ''
+          filters.replaceWith(applied)
+        }
+        const heatmap = main.querySelector('.heatmap')
+        const toggle = heatmap?.querySelector('.heatmap-toggle')
+        if (toggle?.getAttribute('aria-expanded') === 'true') {
+          const heading = document.createElement('h2')
+          heading.textContent = 'Vendor activity'
+          toggle.replaceWith(heading)
+        } else {
+          heatmap?.remove()
+        }
+        style.textContent += `
+          #dashboard-report .explorer { grid-template-columns: minmax(0, 1fr); }
+        `
+      }
       const header = document.createElement('div')
       header.style.cssText = 'display:flex;align-items:center;margin-bottom:16px'
       const image = document.createElement('img')
@@ -49,7 +81,9 @@ export async function exportDashboard(element: HTMLElement, fy: number, type: 'p
   const step = Math.floor(height / width * canvas.width)
   for (let offset = 0; offset < canvas.height;) {
     const limit = Math.min(offset + step, canvas.height)
-    const end = limit === canvas.height ? limit : sections.filter(start => start > offset + step * .65 && start <= limit).at(-1) ?? limit
+    const pagesLeft = Math.ceil((canvas.height - offset) / step)
+    const earliestBreak = Math.max(offset + step * .65, canvas.height - (pagesLeft - 1) * step)
+    const end = limit === canvas.height ? limit : sections.filter(start => start >= earliestBreak && start <= limit).at(-1) ?? limit
     if (offset) pdf.addPage()
     const slice = document.createElement('canvas')
     slice.width = canvas.width

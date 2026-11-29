@@ -70,9 +70,16 @@ export function Pivot({ fy, months }: { fy: number; months: string[] }) {
   const measures = selectedMetrics(metric)
   const clear = () => { setSearch(''); setCategory(''); setMonth(''); setPage(0) }
   const totalLabel = month ? monthLabel(month, false) + ' Total' : 'FY Grand Total'
+  const exportFilters = [
+    groups.find(option => option.value === group)?.label,
+    views.find(option => option.value === metric)?.label,
+    category || 'All categories',
+    month ? monthLabel(month, false) : 'All months',
+    search.trim() && 'Vendor search: ' + search.trim(),
+  ].filter(Boolean).join(' · ')
   return <section className="panel pivot" aria-labelledby="breakdown-heading">
     <div className="panel-header"><div><h2 id="breakdown-heading"><ListTree />Monthly Procurement Breakdown</h2><p>Explore supplier and category totals for the selected FY</p></div></div>
-    <div className="pivot-tools">
+    <div className="pivot-tools" data-export-filters={exportFilters}>
       <div><span>Group by</span><Switch name="Group by" options={[...groups]} value={group} onChange={value => { setGroup(value); setPage(0) }} /></div>
       <div><span>Quantity</span><Switch name="Pivot quantity" options={[...views]} value={metric} onChange={value => { setMetric(value); setPage(0) }} /></div>
       <label><span>Vendor search</span><span className="search-wrap"><Search /><input value={search} placeholder="Search vendors" maxLength={300} onChange={event => { setSearch(event.target.value); setPage(0) }} /></span></label>
