@@ -26,6 +26,9 @@ export const state = (pair: Pair, metric: Metric) =>
   pair[metric] != null ? format(pair[metric]) + ' MT' : pair.records ? 'No valid quantity' : 'No records'
 export async function api<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch('/api/' + path, { signal })
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error(`Dashboard API returned an unexpected response (HTTP ${response.status}).`)
+  }
   const result = await response.json()
   if (!response.ok) throw new Error(result.error || 'Could not load data')
   return result

@@ -1,7 +1,19 @@
 import 'dotenv/config'
 import mongoose from 'mongoose'
 
-export const connect = () => mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/pidilite_procurement')
+let connection
+export async function connect() {
+  if (mongoose.connection.readyState === 1) return
+  const uri = process.env.MONGODB_URI
+  if (process.env.VERCEL && !uri) {
+    throw Object.assign(new Error('MONGODB_URI is missing from the deployment.'), { status: 503 })
+  }
+  connection ??= mongoose.connect(uri || 'mongodb://127.0.0.1:27017/pidilite_procurement', {
+    ...(/^mongodb(?:\+srv)?:\/\/[^/?]+\/?(?:\?|$)/.test(uri || '') && { dbName: 'pidilite_procurement' }),
+    serverSelectionTimeoutMS: 8000,
+  }).finally(() => { connection = undefined })
+  await connection
+}
 export const db = () => mongoose.connection.db
 export const decimal = value => mongoose.Types.Decimal128.fromString(value)
 export const monthsFor = fy => Array.from({ length: 12 }, (_, index) => {
