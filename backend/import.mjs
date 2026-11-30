@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs'
 import { basename } from 'node:path'
 import ExcelJS from 'exceljs'
 import mongoose from 'mongoose'
-import { connect, db, decimal } from './db.mjs'
+import { connect, db, decimal, materialFields } from './db.mjs'
 
 const source = 'GRN Dump from Apr-Mar 25 - 26'
 const headers = ['GRN date', 'GRN Month', 'Vendor Name', 'Vendor Code', 'Vendor Number', 'Final EPR Category', 'Plastic Quantity (in MT)', 'Recycled qty (in MT)']
@@ -12,7 +12,7 @@ if (!file) throw new Error('Usage: npm run import -- path/to/workbook.xlsx')
 
 const hash = createHash('sha256')
 for await (const chunk of createReadStream(file)) hash.update(chunk)
-const version = hash.digest('hex') + ':3'
+const version = hash.digest('hex') + ':4'
 function read(cell) {
   if (cell.type === ExcelJS.ValueType.Formula) return cell.result ?? null
   const value = cell.value
@@ -68,6 +68,7 @@ try {
     const workbook = new ExcelJS.stream.xlsx.WorkbookReader(file, { sharedStrings: 'cache', styles: 'cache', worksheets: 'emit' })
     const periods = new Set()
     let columns
+    let materialColumns
     let batch = []
     let minDate
     let maxDate
@@ -77,6 +78,9 @@ try {
         if (!columns) {
           const values = row.values
           columns = headers.map(header => values.indexOf(header))
+          materialColumns = Object.entries(materialFields).map(([key, header]) => [key, values.indexOf(header)])
+          const missing = materialColumns.filter(([, index]) => index < 1).map(([key]) => materialFields[key])
+          if (missing.length) throw new Error('Source sheet is missing material columns: ' + missing.join(', '))
           if (columns.some(index => index < 1)) throw new Error('Source sheet is missing required columns')
           continue
         }
@@ -107,6 +111,7 @@ try {
         batch.push({
           line: row.number, date: iso, month: iso.slice(0, 7), fy, vendor, code, number,
           category: mappings.get(categoryRaw) || categoryRaw || '(Blank category)', categoryRaw,
+          material: Object.fromEntries(materialColumns.map(([key, index]) => [key, clean(read(row.getCell(index)))])),
           plastic: quantity(plasticValue, 'plastic'), recycled: quantity(recycledValue, 'recycled'),
         })
         audit.accepted++
@@ -116,7 +121,9 @@ try {
     if (!columns || !audit.accepted) throw new Error('No valid source rows found')
     if (batch.length) await collection.insertMany(batch)
     await collection.createIndex({ fy: 1, month: 1, category: 1, vendor: 1 })
+    await collection.createIndex({ fy: 1, month: 1, line: 1 })
     const metadata = {
+      materialDetails: true,
       version, collection: next, filename: basename(file), source, importedAt: new Date(),
       minDate, maxDate, years: [...periods].sort((a, b) => b - a),
       audit: { ...audit,

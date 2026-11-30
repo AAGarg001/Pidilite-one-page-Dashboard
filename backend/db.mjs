@@ -23,3 +23,13 @@ export const monthsFor = fy => Array.from({ length: 12 }, (_, index) => {
 export const categories = ['Category I', 'Category II', 'Category III']
 export const displayCategory = category => categories.includes(category) ? category : 'Other / uncategorized'
 export const measures = ['plastic', 'recycled']
+
+export const materialFields = {
+  materialCode: 'Material Code',
+  materialDescription: 'Material Description',
+  plant: 'Plant',
+  grNumber: 'GR Number',
+  materialGroup: 'Material Group',
+  materialGroupDescription: 'Material Group Description',
+  pmCategory: 'PM CATEGORY',
+}

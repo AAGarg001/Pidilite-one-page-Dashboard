@@ -5,8 +5,9 @@ import { useChartReveal } from './chartReveal'
 import { ChartPie } from 'lucide-react'
 import { colors, format, label, monthLabel, state, type View, type Metric, type Pair, type Summary } from './model'
 
-export function MonthlyChart({ months, values, measures, name, kind = 'bars', height = 270, featured = false }: {
+export function MonthlyChart({ months, values, measures, name, kind = 'bars', height = 270, featured = false, onBarSelect }: {
   months: string[]; values: Pair[]; measures: Metric[]; name: string; kind?: 'bars' | 'line'; height?: number; featured?: boolean
+  onBarSelect?: (month: string, metric: Metric) => void
 }) {
   const chart = useRef<HTMLDivElement>(null)
   const { ready, animate } = useChartReveal(chart)
@@ -19,7 +20,7 @@ export function MonthlyChart({ months, values, measures, name, kind = 'bars', he
   const featuredLine = featured && kind === 'line'
   const lineColors = featuredLine ? { plastic: '#5279ef', recycled: '#00677e' } : colors
   const Container = kind === 'bars' ? BarChart : LineChart
-  return <div role="img" aria-label={name} className={featuredLine ? "monthly-chart featured-line" : "monthly-chart"} ref={chart} style={{ height }}>
+  return <div role={onBarSelect ? "group" : "img"} aria-label={name} className={featuredLine ? "monthly-chart featured-line" : "monthly-chart"} ref={chart} style={{ height }}>
     {ready && <ResponsiveContainer width="100%" height="100%" debounce={30}>
       <Container data={data} margin={{ top: 14, right: 14, bottom: 0, left: 0 }}>
         <CartesianGrid vertical={featuredLine} horizontal={!featuredLine} stroke={featuredLine ? "#dbe6fa" : "#e8edf4"} />
@@ -30,7 +31,18 @@ export function MonthlyChart({ months, values, measures, name, kind = 'bars', he
           return active && point ? <div className="rechart-tooltip"><strong>{point.month}</strong>{measures.map(metric => <div key={metric}>{label[metric]} · {state(point.pair, metric)}</div>)}</div> : null
         }} />
         {measures.map(metric => kind === 'bars'
-          ? <Bar yAxisId="main" key={metric} dataKey={metric} fill={colors[metric]} radius={[5, 5, 0, 0]} maxBarSize={35} isAnimationActive={animate} animationDuration={900} />
+          ? <Bar yAxisId="main" key={metric} dataKey={metric} fill={colors[metric]} radius={[5, 5, 0, 0]} maxBarSize={35}
+              shape={onBarSelect ? ({ x, y, width, height, value, index }) => {
+                if (value == null || ![x, y, width, height].every(Number.isFinite)) return <g />
+                const select = () => onBarSelect(months[index], metric)
+                const barHeight = Math.abs(height)
+                return <rect x={x} y={Math.min(y, y + height) - Math.max(0, 4 - barHeight) / 2} width={width}
+                  height={Math.max(barHeight, 4)} rx={3} fill={colors[metric]} className="procurement-bar"
+                  role="button" tabIndex={0} aria-label={data[index].month + ' ' + label[metric] + ', ' + state(values[index], metric)}
+                  onClick={select} onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select() }
+                  }} />
+              } : undefined} isAnimationActive={animate} animationDuration={900} />
           : <Line yAxisId="main" type="monotone" key={metric} dataKey={metric} stroke={lineColors[metric]}
               strokeWidth={featuredLine ? 3.6 : 3.3}
               dot={{ r: featuredLine ? 5.5 : 4.5, fill: featuredLine ? lineColors[metric] : '#fff', stroke: featuredLine ? '#fff' : lineColors[metric], strokeWidth: 2 }}
@@ -71,7 +83,7 @@ function CompositionMetric({ data, metric }: { data: Summary; metric: Metric }) 
 }
 export function Composition({ data }: { data: Summary }) {
   const [view, setView] = useState<View>('both')
-  return <section className="panel composition">
+  return <section className="panel composition" id="overview">
     <div className="panel-header"><div><h2><ChartPie />Category Composition</h2><p>Share of the selected quantity by EPR category</p></div>
     <Switch name="Composition quantity" options={[...views]} value={view} onChange={setView} /></div>
     <div className={view === 'both' ? 'composition-pair' : ''}>

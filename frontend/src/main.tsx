@@ -9,17 +9,15 @@ import { Composition } from './RechartsViews'
 import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { motion, useReducedMotion } from 'motion/react'
-import countUpModule from 'react-countup'
-import { ArrowDown, Database, FileText, ImageDown, Info, Layers3, Package, Recycle, X } from 'lucide-react'
+import { useReducedMotion } from 'motion/react'
+import { ArrowDown, Database, FileText, ImageDown, Info, X } from 'lucide-react'
 import { Button } from './components/ui/button'
 import { Sidebar } from './Sidebar'
 import { Trend, Distribution } from './Visuals'
 import { Pivot } from './Pivot'
-import { api, format, label, metrics, state, type Pair, type Summary } from './model'
+import { api, format, type Summary } from './model'
 import './styles.css'
 
-const CountUp = (countUpModule as typeof countUpModule & { default?: typeof countUpModule }).default ?? countUpModule
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } })
 function Definitions({ data, dialog }: { data: Summary | undefined; dialog: React.RefObject<HTMLDialogElement | null> }) {
   const metadata = data?.metadata
@@ -41,22 +39,6 @@ function Definitions({ data, dialog }: { data: Summary | undefined; dialog: Reac
       </dl>
     </div>
   </dialog>
-}
-function KPIs({ data, fy, animate }: { data: Summary; fy: number; animate: boolean }) {
-  const reduced = useReducedMotion()
-  const values: { name: string; pair: Pair }[] = [{ name: 'Total', pair: data.total }, ...data.categories.slice(0, 3).map(row => ({ name: row.name, pair: row.total }))]
-  return <section className="kpis" id="overview" aria-label="Procurement overview">
-    {metrics.map((metric, row) => <div key={metric} className={'kpi-group ' + metric}>
-      <div className="group-heading">{metric === 'plastic' ? <Package /> : <Recycle />}<h2>{label[metric]} Quantity</h2><span /></div>
-      <div className="kpi-grid">{values.map(({ name, pair }, index) => <motion.article key={name} className={'kpi-card ' + (index === 0 ? 'kpi-total' : '')}
-        initial={reduced ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: (row * 4 + index) * 0.035 }}>
-        <div className="kpi-label">{index === 0 ? 'Total ' + label[metric] + ' Qty' : name}{index === 0 ? <details className="kpi-help"><summary aria-label={label[metric] + ' total category detail'}><Info /></summary><div className="kpi-popover">Includes all categories.{data.other.map(item => <div key={item.name}>{item.name} · {state(item.total, metric)}</div>)}</div></details> : <span className="metric-icon">{metric === 'plastic' ? <Layers3 /> : <Recycle />}</span>}</div>
-        <div className="kpi-number"><span className="sr-only">{state(pair, metric)}</span><span aria-hidden="true">{pair[metric] == null ? '—' : !animate || reduced || Math.abs(Number(pair[metric])) < 0.005 ? format(pair[metric]) :
-          <CountUp key={fy} end={Number(pair[metric])} duration={1.25} decimals={2} formattingFn={format} />}{pair[metric] != null && <small>MT</small>}</span></div>
-        {pair[metric] == null && <div className="muted">{state(pair, metric)}</div>}
-      </motion.article>)}</div>
-    </div>)}
-  </section>
 }
 function App() {
   const [introShowing, setIntroShowing] = useState(shouldPlayIntro)
@@ -101,8 +83,8 @@ function App() {
       {exporting && <p role="status" className="export-status" data-export-hide>Preparing dashboard download?</p>}
       {error ? <section className="panel placeholder" role="alert"><h1>Procurement data unavailable</h1><p>{error.message}</p><Button onClick={() => years.error ? years.refetch() : summary.refetch()}>Retry</Button></section>
         : !summary.data || !fy ? <section className="panel placeholder" role="status"><p>Loading procurement data…</p></section>
-          : <><KPIs data={summary.data} fy={fy} animate={!introShowing && !exporting} /><Composition data={summary.data} /><Trend data={summary.data} /><Distribution key={fy} data={summary.data} />
-            <Pivot key={fy} fy={fy} months={summary.data.months} /></>}
+          : <><Composition data={summary.data} /><Pivot key={fy} fy={fy} months={summary.data.months} />
+            <Trend data={summary.data} /><Distribution key={`distribution-${fy}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
     </main></ExportingDashboard.Provider></div>
     <Definitions data={summary.data} dialog={dialog} />

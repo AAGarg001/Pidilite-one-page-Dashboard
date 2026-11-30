@@ -13,11 +13,14 @@ app.use('/api', async (req, res, next) => {
   next()
 })
 const fit = z.coerce.number().int().min(1900).max(9998)
+const searchFilter = z.string().max(300).optional()
+const vendorFilter = z.string().max(300).optional()
+const categoryFilter = z.enum([...categories, 'Other / uncategorized']).optional()
 const filters = z.object({
   fy: fit, group: z.enum(['vendor', 'category']).default('vendor'),
   metric: z.enum(['plastic', 'recycled', 'both']).default('recycled'),
-  vendor: z.string().max(300).optional(), search: z.string().max(300).optional(),
-  category: z.enum([...categories, 'Other / uncategorized']).optional(),
+  vendor: vendorFilter, search: searchFilter,
+  category: categoryFilter,
   month: z.string().optional(),
   sort: z.enum(['name', 'asc', 'desc']).default('name'),
   page: z.coerce.number().int().min(0).max(10000).default(0),
@@ -81,12 +84,13 @@ function series(rows, months) {
   const monthly = group(rows, id => id.month)
   return { values: months.map(month => sum(monthly.get(month) || [])), total: sum(rows) }
 }
+const matchesVendor = (vendor, search) => vendor.toLowerCase().includes(search.toLowerCase())
 function buildPivot(rows, months, options) {
   const selected = rows.filter(({ _id: id }) =>
     (!options.month || options.month === id.month) &&
     (!options.vendor || options.vendor === id.vendor) &&
     (!options.category || options.category === displayCategory(id.category)) &&
-    (!options.search || id.vendor.toLowerCase().includes(options.search.toLowerCase())))
+    (!options.search || matchesVendor(id.vendor, options.search)))
   const key = id => options.group === 'vendor' ? id.vendor : displayCategory(id.category)
   const entries = [...group(selected, key)].map(([name, items]) => ({
     name, ...series(items, months),
@@ -133,6 +137,39 @@ app.get('/api/summary', async (req, res) => {
     other: [...group(byCategory.get(ordered[3]) || [], id => id.category)].map(([name, items]) => ({ name, total: sum(items) })),
     top, metadata: { version, filename, source, importedAt, minDate, maxDate, audit },
   })
+})
+const materialQuery = z.object({
+  fy: fit,
+  month: z.string(),
+  metric: z.enum(measures),
+  vendor: vendorFilter,
+  search: searchFilter,
+  category: categoryFilter,
+  page: z.coerce.number().int().min(0).max(10000).default(0),
+}).refine(({ fy, month }) => monthsFor(fy).includes(month))
+
+app.get('/api/materials', async (req, res) => {
+  const { fy, month, metric, page, vendor, search, category } = materialQuery.parse(req.query)
+  const record = await dataset()
+  if (!record.years.includes(fy)) return res.status(404).json({ error: 'Financial year unavailable' })
+  if (!record.materialDetails) return res.json({ available: false, rows: [], count: 0 })
+  const collection = db().collection(record.collection)
+  const match = { fy, month, [metric]: { $type: 'decimal', $ne: 0 } }
+  if (category) match.category = category === 'Other / uncategorized' ? { $nin: categories } : category
+  if (vendor) {
+    if (search && !matchesVendor(vendor, search)) return res.json({ available: true, rows: [], count: 0 })
+    match.vendor = vendor
+  } else if (search) {
+    const vendors = new Set((await facts(record, fy)).map(row => row._id.vendor))
+    match.vendor = { $in: [...vendors].filter(vendor => matchesVendor(vendor, search)) }
+  }
+  const pageSize = 25
+  const [rows, count] = await Promise.all([
+    collection.find(match, { projection: { _id: 0, line: 1, material: 1 } })
+      .sort({ line: 1 }).skip(page * pageSize).limit(pageSize).toArray(),
+    collection.countDocuments(match),
+  ])
+  res.json({ available: true, rows, count })
 })
 app.get('/api/pivot', async (req, res) => {
   const options = filters.parse(req.query)
