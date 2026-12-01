@@ -3,16 +3,18 @@ import { createReadStream } from 'node:fs'
 import { basename } from 'node:path'
 import ExcelJS from 'exceljs'
 import mongoose from 'mongoose'
-import { connect, db, decimal, materialFields } from './db.mjs'
+import { connect, db, decimal, materialFields, monthsFor, normalizeCategory } from './db.mjs'
 
 const source = 'GRN Dump from Apr-Mar 25 - 26'
-const headers = ['GRN date', 'GRN Month', 'Vendor Name', 'Vendor Code', 'Vendor Number', 'Final EPR Category', 'Plastic Quantity (in MT)', 'Recycled qty (in MT)']
+const targetSource = 'Target Format'
+const recycledHeader = 'Final Recycled qty (in MT)'
+const headers = ['GRN date', 'GRN Month', 'Vendor Name', 'Vendor Code', 'Vendor Number', 'Final EPR Category', 'Plastic Quantity (in MT)', recycledHeader]
 const [file] = process.argv.slice(2)
 if (!file) throw new Error('Usage: npm run import -- path/to/workbook.xlsx')
 
 const hash = createHash('sha256')
 for await (const chunk of createReadStream(file)) hash.update(chunk)
-const version = hash.digest('hex') + ':4'
+const version = hash.digest('hex') + ':5'
 function read(cell) {
   if (cell.type === ExcelJS.ValueType.Formula) return cell.result ?? null
   const value = cell.value
@@ -31,7 +33,32 @@ const dateFrom = (value, date1904) => {
   return null
 }
 const clean = value => value == null ? '' : String(value).trim()
-const mappings = new Map([['Cat I', 'Category I'], ['II', 'Category II'], ['III', 'Category III']])
+async function readTargets(sheet) {
+  let fy
+  const rows = new Map()
+  const monthName = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' })
+  for await (const row of sheet) {
+    const name = clean(read(row.getCell(1)))
+    if (row.number === 1) {
+      const match = /^(\d{4})-(\d{2})$/.exec(name)
+      if (!match || String(Number(match[1]) + 1).slice(-2) !== match[2]) throw new Error('Target Format has an invalid financial year')
+      fy = Number(match[1])
+      continue
+    }
+    if (!name || row.number === 2 || name === 'Total') continue
+    const month = monthsFor(fy).find(value => monthName.format(new Date(value + '-01T00:00:00Z')) === name)
+    const [target, achieved, categoryI, categoryII, categoryIII] = [2, 3, 4, 5, 6].map(index => {
+      const value = read(row.getCell(index))
+      return typeof value === 'string' && /^nil$/i.test(value.trim()) ? 0 : value
+    })
+    if (!month || rows.has(month) || ![target, achieved, categoryI, categoryII, categoryIII].every(Number.isFinite)) {
+      throw new Error(`Invalid Target Format month or quantity on row ${row.number}`)
+    }
+    rows.set(month, { month, target, achieved, categoryI, categoryII, categoryIII })
+  }
+  if (rows.size !== 12) throw new Error('Target Format must contain 12 monthly records')
+  return { fy, rows: monthsFor(fy).map(month => rows.get(month)) }
+}
 const ids = new Map()
 const names = new Map()
 function associate(map, key, value) {
@@ -72,16 +99,19 @@ try {
     let batch = []
     let minDate
     let maxDate
+    let targets
     for await (const sheet of workbook) {
+      if (sheet.name === targetSource) { targets = await readTargets(sheet); continue }
       if (sheet.name !== source) { for await (const row of sheet) { void row } continue }
       for await (const row of sheet) {
         if (!columns) {
-          const values = row.values
+          const values = row.values.map(clean)
           columns = headers.map(header => values.indexOf(header))
           materialColumns = Object.entries(materialFields).map(([key, header]) => [key, values.indexOf(header)])
           const missing = materialColumns.filter(([, index]) => index < 1).map(([key]) => materialFields[key])
           if (missing.length) throw new Error('Source sheet is missing material columns: ' + missing.join(', '))
           if (columns.some(index => index < 1)) throw new Error('Source sheet is missing required columns')
+          if (columns.at(-1) !== 36) throw new Error('Final Recycled qty (in MT) must be in column AJ')
           continue
         }
         if (!row.hasValues) { audit.empty++; continue }
@@ -110,7 +140,7 @@ try {
         maxDate = !maxDate || iso > maxDate ? iso : maxDate
         batch.push({
           line: row.number, date: iso, month: iso.slice(0, 7), fy, vendor, code, number,
-          category: mappings.get(categoryRaw) || categoryRaw || '(Blank category)', categoryRaw,
+          category: normalizeCategory(categoryRaw) || '(Blank category)', categoryRaw,
           material: Object.fromEntries(materialColumns.map(([key, index]) => [key, clean(read(row.getCell(index)))])),
           plastic: quantity(plasticValue, 'plastic'), recycled: quantity(recycledValue, 'recycled'),
         })
@@ -119,11 +149,15 @@ try {
       }
     }
     if (!columns || !audit.accepted) throw new Error('No valid source rows found')
+    if (!targets || !periods.has(targets.fy)) throw new Error('Target Format year does not match the GRN dump')
     if (batch.length) await collection.insertMany(batch)
     await collection.createIndex({ fy: 1, month: 1, category: 1, vendor: 1 })
     await collection.createIndex({ fy: 1, month: 1, line: 1 })
     const metadata = {
       materialDetails: true,
+      materialColumns: Object.entries(materialFields),
+      recycledHeader,
+      targets,
       version, collection: next, filename: basename(file), source, importedAt: new Date(),
       minDate, maxDate, years: [...periods].sort((a, b) => b - a),
       audit: { ...audit,

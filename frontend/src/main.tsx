@@ -6,6 +6,7 @@ import '@fontsource-variable/manrope'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/geist'
 import { Composition } from './RechartsViews'
+import { Targets } from './Targets'
 import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -26,7 +27,7 @@ function Definitions({ data, dialog }: { data: Summary | undefined; dialog: Reac
       <div className="panel-header"><h2 id="definitions-title"><Database />Data &amp; definitions</h2><Button aria-label="Close definitions" onClick={() => dialog.current?.close()}><X /></Button></div>
       <dl>
         <dt>Plastic quantity</dt><dd>Sum of valid values from Plastic Quantity (in MT).</dd>
-        <dt>Recycled quantity</dt><dd>Sum of valid values from Recycled qty (in MT).</dd>
+        <dt>Recycled quantity</dt><dd>Sum of valid values from {metadata?.recycledHeader ?? 'Recycled qty (in MT)'}.</dd>
         <dt>Financial year</dt><dd>April through March, based on GRN date. All quantities are in metric tonnes (MT).</dd>
         <dt>Categories</dt><dd>FY totals include Categories I–III and other source categories. NA, NP, and blank remain identifiable in the source audit.</dd>
         <dt>Zero and missing values</dt><dd>0 MT is an observed numeric total. “No valid quantity” means records exist with no numeric value for that metric. “No records” means no matching source lines.</dd>
@@ -34,8 +35,7 @@ function Definitions({ data, dialog }: { data: Summary | undefined; dialog: Reac
           <dt>Latest import</dt><dd>{new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(metadata.importedAt))} IST<br />
             {format(metadata.audit.accepted as number)} source rows accepted</dd>
           <dt>Import audit</dt><dd>{String(metadata.audit.invalidDate)} invalid dates · {String(metadata.audit.monthMismatch)} month mismatches<br />
-            {format((metadata.audit.invalid as Record<string, number>).plastic)} nonnumeric plastic values</dd>
-          <dt>Reconciliation reference</dt><dd>Sheet1 displays a recycled grand total of 720.5474265 MT in the supplied workbook.</dd></>}
+            {format((metadata.audit.invalid as Record<string, number>).plastic)} nonnumeric plastic values</dd></>}
       </dl>
     </div>
   </dialog>
@@ -83,7 +83,8 @@ function App() {
       {exporting && <p role="status" className="export-status" data-export-hide>Preparing dashboard download?</p>}
       {error ? <section className="panel placeholder" role="alert"><h1>Procurement data unavailable</h1><p>{error.message}</p><Button onClick={() => years.error ? years.refetch() : summary.refetch()}>Retry</Button></section>
         : !summary.data || !fy ? <section className="panel placeholder" role="status"><p>Loading procurement data…</p></section>
-          : <><Composition data={summary.data} /><Pivot key={fy} fy={fy} months={summary.data.months} />
+          : <><Composition data={summary.data} />{summary.data.targets && <Targets rows={summary.data.targets} fy={fy} />}
+            <Pivot key={fy} fy={fy} months={summary.data.months} />
             <Trend data={summary.data} /><Distribution key={`distribution-${fy}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
     </main></ExportingDashboard.Provider></div>

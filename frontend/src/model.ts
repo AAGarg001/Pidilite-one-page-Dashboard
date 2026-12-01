@@ -3,12 +3,21 @@ export type View = Metric | 'both'
 export type Pair = { records: boolean; plastic: string | null; recycled: string | null }
 export type Series = { values: Pair[]; total: Pair }
 export type Row = Series & { name: string; children?: Row[] }
+export type TargetMonth = {
+  month: string
+  target: number
+  achieved: number
+  categoryI: number
+  categoryII: number
+  categoryIII: number
+}
 export type Summary = Series & {
   months: string[]
   categories: { name: string; total: Pair }[]
   other: { name: string; total: Pair }[]
   top: Record<Metric, Row[]>
-  metadata: { filename: string; source: string; importedAt: string; minDate: string; maxDate: string; audit: Record<string, number | Record<string, number>> }
+  targets?: TargetMonth[]
+  metadata: { filename: string; source: string; importedAt: string; minDate: string; maxDate: string; recycledHeader?: string; audit: Record<string, number | Record<string, number>> }
 }
 export const metrics: Metric[] = ['plastic', 'recycled']
 export const label = { plastic: 'Plastic', recycled: 'Recycled', both: 'Both' }

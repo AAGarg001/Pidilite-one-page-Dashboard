@@ -10,13 +10,18 @@ test('overview, chart interactions and responsive layout', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Category Breakdown', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Explore vendor activity' })).toHaveCount(0)
   await expect(page.locator('main > section > .panel-header h2')).toHaveText([
-    'Category Composition', 'Monthly Procurement Breakdown', 'Monthly Procurement Trend', 'Top Vendors',
+    'Category Composition', 'PCR Target vs Achieved', 'Monthly Procurement Breakdown', 'Monthly Procurement Trend', 'Top Vendors',
   ])
   await expect(page.getByLabel('Financial year')).toHaveCount(0)
   await expect(page.getByText('Plastic Procurement Dashboard', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('button', { name: 'Download dashboard PDF' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Plastic category composition' })).toBeVisible()
-  await expect(page.locator('.composition-card.recycled .composition-share').first()).toHaveText('100.0%')
+  const summary = await (await page.request.get('/api/summary?fy=2025')).json()
+  expect(summary.metadata.recycledHeader).toBe('Final Recycled qty (in MT)')
+  const category = summary.categories[0]
+  const quantity = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(Number(category.total.recycled))
+  const share = (100 * Number(category.total.recycled) / Number(summary.total.recycled)).toFixed(1) + '%'
+  await expect(page.locator('.composition-card.recycled .composition-share').first()).toHaveText(share)
   const sector = page.locator('.composition-card.recycled path.recharts-sector').first()
   await page.locator('.composition-card.recycled .donut').scrollIntoViewIfNeeded()
   await expect.poll(async () => {
@@ -24,8 +29,13 @@ test('overview, chart interactions and responsive layout', async ({ page }) => {
     if (!bounds) return ''
     await page.mouse.move(bounds.x + bounds.width * 0.92, bounds.y + bounds.height * 0.5)
     return await page.locator('.composition-tooltip').first().textContent({ timeout: 400 }).catch(() => '')
-  }).toContain('720.55 MT')
-  await expect(page.locator('.composition-tooltip')).toContainText('100.0%')
+  }).toContain(quantity + ' MT')
+  await expect(page.locator('.composition-tooltip')).toContainText(share)
+  const targets = page.getByRole('region', { name: 'PCR Target vs Achieved' })
+  await expect(targets).toContainText('4,410 MT')
+  await expect(targets).toContainText('3,281.23 MT')
+  await expect(targets).toContainText('74.4%')
+  await expect(targets.locator('.recharts-bar-rectangle')).toHaveCount(24)
   const vendorCanvas = page.getByRole('img', { name: 'Ranked suppliers' }).locator('canvas').first()
   await expect(page.getByRole('heading', { name: 'Quantity Pyramid' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Plastic Quantity Sunburst' })).toHaveCount(0)
@@ -110,7 +120,7 @@ test('monthly bars open material records and report downloads work', async ({ pa
   await expect(dialog).toContainText('Apr 2025')
   await expect(dialog.getByRole('columnheader')).toHaveText([
     'Material Code', 'Material Description', 'Plant', 'GR Number',
-    'Material Group', 'Material Group Description', 'PM CATEGORY',
+    'Uom', 'GR Qty.', 'Material Group Description', 'PM CATEGORY',
   ])
   await expect(dialog.locator('tbody tr')).toHaveCount(25)
   const firstMaterial = await dialog.locator('tbody tr').first().innerText()

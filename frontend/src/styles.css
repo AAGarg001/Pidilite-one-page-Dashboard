@@ -203,6 +203,12 @@ h1,h2,h3,.brand{font-family:"Manrope Variable","DM Sans Variable",sans-serif}
 .procurement-chart-scroll .legend { justify-content: flex-end; padding: 0 8px; }
 .explorer-picker svg { flex-shrink: 0; }
 .procurement-chart-scroll .monthly-chart { min-width: 570px; }
+.target-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 8px; margin: 0 16px 12px; }
+.target-summary div { padding: 10px 13px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafd; }
+.target-summary dt { color: var(--muted); font-size: 12px; }
+.target-summary dd { margin: 2px 0 0; color: #153362; font-size: 19px; font-weight: 750; }
+.target-chart-scroll { overflow-x: auto; padding: 0 16px 12px; }
+.target-chart { min-width: 525px; height: 270px; }
 .procurement-bar { cursor: pointer; }
 .procurement-bar:hover, .procurement-bar:focus-visible { stroke: #0d2348; stroke-width: 2px; }
 .material-dialog { width: min(1080px, calc(100% - 28px)); max-height: 88dvh; padding: 0; border: 1px solid var(--border); border-radius: 16px; background: #fff; color: #172d4d; margin: auto; box-shadow: 0 24px 70px #11294c40; }

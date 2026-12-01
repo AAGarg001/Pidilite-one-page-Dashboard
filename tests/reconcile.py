@@ -16,13 +16,14 @@ parser.add_argument("workbook")
 parser.add_argument("--url", default="http://127.0.0.1:4173")
 args = parser.parse_args()
 workbook = load_workbook(args.workbook, read_only=True, data_only=True)
+is_v3 = "Target Format" in workbook.sheetnames
 source = iter(workbook["GRN Dump from Apr-Mar 25 - 26"].values)
 fields = next(source)
 columns = [fields.index(name) for name in (
     "GRN date", "Vendor Name", "Final EPR Category",
-    "Plastic Quantity (in MT)", "Recycled qty (in MT)",
+    "Plastic Quantity (in MT)", "Final Recycled qty (in MT)" if is_v3 else "Recycled qty (in MT)",
 )]
-mapping = {"Cat I": "Category I", "II": "Category II", "III": "Category III"}
+mapping = {"Cat I": "Category I", "Cat II": "Category II", "Cat III": "Category III", "II": "Category II", "III": "Category III"}
 metrics = ["plastic", "recycled"]
 expected = defaultdict(lambda: [None, None])
 audit = defaultdict(int)
@@ -33,7 +34,8 @@ for row in source:
     audit["accepted"] += 1
     month = day.strftime("%Y-%m")
     vendor = str(vendor).strip() if vendor is not None else "(Blank vendor)"
-    category = mapping.get(category, "Other / uncategorized")
+    category = str(category).strip()
+    category = mapping.get(category, category if category in mapping.values() else "Other / uncategorized")
     keys = [(), (month,), (category,), (vendor, month, "vendor"), (vendor, "vendor"),
             (category, vendor, month), (category, vendor)]
     for key in keys:
@@ -103,6 +105,23 @@ for category in category_view["entries"]:
         compare(child["total"], (category["name"], child["name"]))
         for month, pair in zip(months, child["values"]):
             compare(pair, (category["name"], child["name"], month))
+
+if is_v3:
+    assert summary["metadata"]["recycledHeader"] == "Final Recycled qty (in MT)"
+    rows = list(workbook["Target Format"].values)[2:14]
+    assert len(summary["targets"]) == len(rows)
+    for month, target, row in zip(months, summary["targets"], rows):
+        assert target["month"] == month
+        for index, key in enumerate(("target", "achieved", "categoryI", "categoryII", "categoryIII"), 1):
+            value = row[index]
+            near(target[key], 0 if isinstance(value, str) and value.lower() == "nil" else value, (month, key))
+    materials = api("materials", month=months[0], metric="plastic")
+    assert [heading for _, heading in materials["columns"]] == [
+        "Material Code", "Material Description", "Plant", "GR Number", "Uom",
+        "GR Qty.", "Material Group Description", "PM CATEGORY",
+    ]
+    print(f"Reconciled V3 dashboard, {audit['accepted']} GRN rows, 12 PCR targets and 8 material headers")
+    raise SystemExit(0)
 
 # Read the saved Excel pivot filter and resolve the selected category items.
 namespace = {"x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}

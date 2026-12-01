@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs'
 import { z } from 'zod'
 import { fileURLToPath, URL } from 'node:url'
 import Decimal from 'decimal.js'
-import { connect, db, categories, displayCategory, measures, monthsFor } from './db.mjs'
+import { connect, db, categories, categoryMatch, displayCategory, measures, monthsFor } from './db.mjs'
 
 Decimal.set({ precision: 34 })
 export const app = express()
@@ -131,11 +131,12 @@ app.get('/api/summary', async (req, res) => {
     byVendor.filter(row => row.total[metric] != null).sort((a, b) =>
       new Decimal(b.total[metric]).cmp(a.total[metric]) || a.name.localeCompare(b.name)).slice(0, 10),
   ]))
-  const { version, filename, source, importedAt, minDate, maxDate, audit } = record
+  const { version, filename, source, importedAt, minDate, maxDate, audit, recycledHeader, targets } = record
   res.json({
     months, ...series(rows, months), categories: ordered.map(name => ({ name, total: sum(byCategory.get(name) || []) })),
     other: [...group(byCategory.get(ordered[3]) || [], id => id.category)].map(([name, items]) => ({ name, total: sum(items) })),
-    top, metadata: { version, filename, source, importedAt, minDate, maxDate, audit },
+    top, ...(targets?.fy === fy && { targets: targets.rows }),
+    metadata: { version, filename, source, importedAt, minDate, maxDate, audit, recycledHeader },
   })
 })
 const materialQuery = z.object({
@@ -155,7 +156,7 @@ app.get('/api/materials', async (req, res) => {
   if (!record.materialDetails) return res.json({ available: false, rows: [], count: 0 })
   const collection = db().collection(record.collection)
   const match = { fy, month, [metric]: { $type: 'decimal', $ne: 0 } }
-  if (category) match.category = category === 'Other / uncategorized' ? { $nin: categories } : category
+  if (category) match.category = categoryMatch(category)
   if (vendor) {
     if (search && !matchesVendor(vendor, search)) return res.json({ available: true, rows: [], count: 0 })
     match.vendor = vendor
@@ -169,7 +170,7 @@ app.get('/api/materials', async (req, res) => {
       .sort({ line: 1 }).skip(page * pageSize).limit(pageSize).toArray(),
     collection.countDocuments(match),
   ])
-  res.json({ available: true, rows, count })
+  res.json({ available: true, rows, count, columns: record.materialColumns })
 })
 app.get('/api/pivot', async (req, res) => {
   const options = filters.parse(req.query)

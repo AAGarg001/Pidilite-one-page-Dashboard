@@ -24,7 +24,8 @@ type Selection = { month: string; metric: Metric; pair: Pair; filters: Record<st
 type MaterialResponse = {
   available: boolean
   count: number
-  rows: { line: number; material: Record<(typeof columns)[number][0], string> }[]
+  columns?: [string, string][]
+  rows: { line: number; material: Record<string, string> }[]
 }
 const materialPageSize = 25
 
@@ -38,6 +39,7 @@ function MaterialRows({ fy, selection }: { fy: number; selection: Selection }) {
     }), signal),
   })
   const data = query.data
+  const visibleColumns = data?.columns ?? columns
 
   return <>
     {query.isPending && <p className="material-status" role="status">Loading material details…</p>}
@@ -46,8 +48,8 @@ function MaterialRows({ fy, selection }: { fy: number; selection: Selection }) {
     {data?.available && data.count === 0 && <p className="material-status">No matching material records.</p>}
     {data && data.count > 0 && <div className="material-table-wrap" tabIndex={0} role="region" aria-label="Material records">
       <table>
-        <thead><tr>{columns.map(([key, heading]) => <th key={key} scope="col">{heading}</th>)}</tr></thead>
-        <tbody>{data.rows.map(row => <tr key={row.line}>{columns.map(([key]) => <td key={key}>{row.material[key] || '—'}</td>)}</tr>)}</tbody>
+        <thead><tr>{visibleColumns.map(([key, heading]) => <th key={key} scope="col">{heading}</th>)}</tr></thead>
+        <tbody>{data.rows.map(row => <tr key={row.line}>{visibleColumns.map(([key]) => <td key={key}>{row.material[key] || '—'}</td>)}</tr>)}</tbody>
       </table>
     </div>}
     {(page > 0 || (data?.count ?? 0) > 0) && <div className="material-footer">

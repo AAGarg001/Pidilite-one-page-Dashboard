@@ -21,7 +21,21 @@ export const monthsFor = fy => Array.from({ length: 12 }, (_, index) => {
   return `${fy + Number(month < 4)}-${String(month).padStart(2, '0')}`
 })
 export const categories = ['Category I', 'Category II', 'Category III']
-export const displayCategory = category => categories.includes(category) ? category : 'Other / uncategorized'
+const categoryAliases = new Map([
+  ['Cat I', 'Category I'], ['Cat II', 'Category II'], ['Cat III', 'Category III'],
+  ['II', 'Category II'], ['III', 'Category III'],
+])
+export const normalizeCategory = category => categoryAliases.get(category) ?? category
+export const displayCategory = category => {
+  const normalized = normalizeCategory(category)
+  return categories.includes(normalized) ? normalized : 'Other / uncategorized'
+}
+export function categoryMatch(category) {
+  const aliases = [...categoryAliases.keys()]
+  return category === 'Other / uncategorized'
+    ? { $nin: [...categories, ...aliases] }
+    : { $in: [category, ...aliases.filter(alias => normalizeCategory(alias) === category)] }
+}
 export const measures = ['plastic', 'recycled']
 
 export const materialFields = {
@@ -29,7 +43,8 @@ export const materialFields = {
   materialDescription: 'Material Description',
   plant: 'Plant',
   grNumber: 'GR Number',
-  materialGroup: 'Material Group',
+  uom: 'Uom',
+  grQuantity: 'GR Qty.',
   materialGroupDescription: 'Material Group Description',
   pmCategory: 'PM CATEGORY',
 }
