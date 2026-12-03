@@ -9,10 +9,10 @@ test('overview, chart interactions and responsive layout', async ({ page }) => {
   await expect(page.locator('.kpi-card')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Category Breakdown', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Explore vendor activity' })).toHaveCount(0)
-  await expect(page.locator('main > section > .panel-header h2')).toHaveText([
-    'Category Composition', 'PCR Target vs Achieved', 'Monthly Procurement Breakdown', 'Monthly Procurement Trend', 'Top Vendors',
+  await expect(page.locator('main > section > .panel-header h2, .linked-distribution .panel-header h2')).toHaveText([
+    'Category Composition', 'PCR Target vs Achieved', 'Monthly Procurement Breakdown', 'Monthly Procurement Trend', 'Top Vendors', 'Material Group Description',
   ])
-  await expect(page.getByLabel('Financial year')).toHaveCount(0)
+  await expect(page.getByLabel('Financial year')).toBeVisible()
   await expect(page.getByText('Plastic Procurement Dashboard', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('banner').getByRole('button', { name: 'Download dashboard PDF' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Plastic category composition' })).toBeVisible()

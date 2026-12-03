@@ -11,15 +11,23 @@ import { useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useReducedMotion } from 'motion/react'
-import { ArrowDown, Database, FileText, ImageDown, Info, X } from 'lucide-react'
+import { ArrowDown, CalendarDays, CalendarRange, Database, FileText, ImageDown, Info, Layers3, PackageOpen, RefreshCw, X } from 'lucide-react'
 import { Button } from './components/ui/button'
+import { Tabs } from './components/ui/tabs'
 import { Sidebar } from './Sidebar'
 import { Trend, Distribution } from './Visuals'
 import { Pivot } from './Pivot'
-import { api, format, type Summary } from './model'
+import { api, format, fyLabel, monthLabel, type Summary } from './model'
 import './styles.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } })
+const periodOptions = [
+  { value: 'fy', title: 'Financial Year' },
+  { value: 'month', title: 'Month' },
+  { value: 'quarter', title: 'Quarterly' },
+  { value: 'ytd', title: 'YTD' },
+] as const
+type Period = typeof periodOptions[number]['value']
 function Definitions({ data, dialog }: { data: Summary | undefined; dialog: React.RefObject<HTMLDialogElement | null> }) {
   const metadata = data?.metadata
   return <dialog ref={dialog} className="definitions" aria-labelledby="definitions-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
@@ -49,9 +57,31 @@ function App() {
   const dialog = useRef<HTMLDialogElement>(null)
   const reduced = useReducedMotion()
   const years = useQuery({ queryKey: ['years'], queryFn: ({ signal }) => api<number[]>('years', signal) })
-  const fy = years.data?.[0]
-  const summary = useQuery({ queryKey: ['summary', fy], queryFn: ({ signal }) => api<Summary>('summary?fy=' + fy, signal), enabled: !!fy })
+  const [selectedYear, setSelectedYear] = useState<number>()
+  const [period, setPeriod] = useState<Period>('fy')
+  const [monthIndex, setMonthIndex] = useState(0)
+  const [quarter, setQuarter] = useState(0)
+  const fy = selectedYear ?? years.data?.[0]
+  const months = fy ? Array.from({ length: 12 }, (_, index) =>
+    `${fy + Math.floor((index + 3) / 12)}-${String((index + 3) % 12 + 1).padStart(2, '0')}`) : []
+  const params = new URLSearchParams({ fy: String(fy) })
+  if (fy && (period === 'month' || period === 'quarter')) {
+    params.set('from', months[period === 'month' ? monthIndex : quarter * 3])
+    params.set('to', months[period === 'month' ? monthIndex : quarter * 3 + 2])
+  }
+  if (period === 'ytd') params.set('ytd', '1')
+  const summary = useQuery({ queryKey: ['summary', params.toString()], queryFn: ({ signal }) => api<Summary>('summary?' + params, signal), enabled: !!fy })
+  const activeMonths = summary.data?.months
+  const periodLabel = activeMonths?.length
+    ? [activeMonths[0], ...(activeMonths.length > 1 ? [activeMonths[activeMonths.length - 1]] : [])].map(month => monthLabel(month)).join(' – ')
+    : ''
   const error = years.error || summary.error
+  function resetFilters() {
+    setSelectedYear(undefined)
+    setPeriod('fy')
+    setMonthIndex(0)
+    setQuarter(0)
+  }
   async function runExport(format: 'pdf' | 'png') {
     if (!fy || !report.current || exporting) return
     setExportError('')
@@ -79,13 +109,46 @@ function App() {
       </div>
     </div></header>
     <ExportingDashboard.Provider value={exporting}><main id="dashboard-report" ref={report}>
+      <div className="dashboard-hero">
+        <div className="dashboard-heading">
+          <span className="dashboard-heading-icon"><PackageOpen aria-hidden="true" /></span>
+          <div className="dashboard-heading-copy">
+            <h1 className="dashboard-title">Plastic Packaging Procurement <span>Dashboard</span></h1>
+          </div>
+        </div>
+      {fy && <section id="overview" className="panel period-filters" aria-label="Dashboard period filters">
+        <label className="period-year"><span className="filter-caption"><CalendarDays aria-hidden="true" />Financial Year</span><select aria-label="Financial year" value={fy} onChange={event => setSelectedYear(Number(event.target.value))}>
+          {years.data?.map(year => <option key={year} value={year}>{fyLabel(year)}</option>)}
+        </select></label>
+        <div className="period-choice">
+          <span className="filter-caption"><Layers3 aria-hidden="true" />Period</span>
+          <Tabs tabs={periodOptions} label="Period" value={period} onValueChange={setPeriod}
+            containerClassName="grid grid-cols-4 overflow-visible rounded-[11px] border border-[#d3deef] bg-[#eef3f9] p-[3px]"
+            tabClassName="min-h-9 rounded-lg px-[3px] py-0 text-xs leading-tight font-semibold max-[480px]:text-[11px] [&>span]:text-[#142341] data-[state=on]:[&>span]:text-white"
+            activeTabClassName="pointer-events-none rounded-lg [background:var(--filter-accent)] dark:[background:var(--filter-accent)] shadow-[0_3px_7px_#0b58cd32]" />
+        </div>
+        <div className="period-dates">
+        {period === 'month' && <label className="period-detail"><span className="filter-caption"><CalendarDays aria-hidden="true" />Month</span><select aria-label="Month" value={monthIndex} onChange={event => setMonthIndex(Number(event.target.value))}>
+          {months.map((month, index) => <option key={month} value={index}>{monthLabel(month)}</option>)}
+        </select></label>}
+        {period === 'quarter' && <label className="period-detail"><span className="filter-caption"><CalendarDays aria-hidden="true" />Quarter</span><select aria-label="Quarter" value={quarter} onChange={event => setQuarter(Number(event.target.value))}>
+          {[0, 1, 2, 3].map(index => <option key={index} value={index}>Q{index + 1} · {monthLabel(months[index * 3], false)}–{monthLabel(months[index * 3 + 2], false)}</option>)}
+        </select></label>}
+        <div className="period-range">
+          <span className="filter-caption"><CalendarRange aria-hidden="true" />Date Range</span>
+          <strong aria-live="polite" aria-busy={summary.isPending}>{periodLabel || (summary.isPending ? 'Loading…' : 'Unavailable')}</strong>
+        </div>
+        </div>
+        <Button className="reset-filters" onClick={resetFilters}><RefreshCw aria-hidden="true" />Reset Filters</Button>
+      </section>}
+      </div>
       {exportError && <p role="alert" className="export-status" data-export-hide>{exportError}</p>}
       {exporting && <p role="status" className="export-status" data-export-hide>Preparing dashboard download?</p>}
-      {error ? <section className="panel placeholder" role="alert"><h1>Procurement data unavailable</h1><p>{error.message}</p><Button onClick={() => years.error ? years.refetch() : summary.refetch()}>Retry</Button></section>
+      {error ? <section className="panel placeholder" role="alert"><h2>Procurement data unavailable</h2><p>{error.message}</p><Button onClick={() => years.error ? years.refetch() : summary.refetch()}>Retry</Button></section>
         : !summary.data || !fy ? <section className="panel placeholder" role="status"><p>Loading procurement data…</p></section>
-          : <><Composition data={summary.data} />{summary.data.targets && <Targets rows={summary.data.targets} fy={fy} />}
-            <Pivot key={fy} fy={fy} months={summary.data.months} />
-            <Trend data={summary.data} /><Distribution key={`distribution-${fy}`} data={summary.data} /></>}
+          : <><Composition data={summary.data} />{summary.data.targets?.length ? <Targets rows={summary.data.targets} periodLabel={periodLabel} fullYear={summary.data.months.length === 12 && period === 'fy'} /> : null}
+            <Pivot key={params.toString()} fy={fy} months={summary.data.months} />
+            <Trend data={summary.data} /><Distribution key={`distribution-${params}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
     </main></ExportingDashboard.Provider></div>
     <Definitions data={summary.data} dialog={dialog} />

@@ -3,6 +3,7 @@ export type View = Metric | 'both'
 export type Pair = { records: boolean; plastic: string | null; recycled: string | null }
 export type Series = { values: Pair[]; total: Pair }
 export type Row = Series & { name: string; children?: Row[] }
+export type QuantityRow = { name: string; total: Pair }
 export type TargetMonth = {
   month: string
   target: number
@@ -16,6 +17,7 @@ export type Summary = Series & {
   categories: { name: string; total: Pair }[]
   other: { name: string; total: Pair }[]
   top: Record<Metric, Row[]>
+  materialGroups: (QuantityRow & { vendors: QuantityRow[] })[]
   targets?: TargetMonth[]
   metadata: { filename: string; source: string; importedAt: string; minDate: string; maxDate: string; recycledHeader?: string; audit: Record<string, number | Record<string, number>> }
 }

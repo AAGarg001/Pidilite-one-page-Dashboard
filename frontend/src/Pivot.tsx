@@ -1,10 +1,11 @@
 import { Dropdown } from './components/ui/dropdown'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ListTree, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, ListTree, Search, X } from 'lucide-react'
 import { Switch, views } from './components/ui/switch'
 import { MonthlyChart } from './RechartsViews'
 import { Button } from './components/ui/button'
+import { exportMaterials } from './materialExport'
 import { api, colors, format, label, monthLabel, selectedMetrics, state, type Metric, type Pair, type Row, type Series, type View } from './model'
 
 type PivotResponse = { entries: Row[]; total: Series; count: number; months: string[] }
@@ -29,19 +30,72 @@ type MaterialResponse = {
 }
 const materialPageSize = 25
 
-function MaterialRows({ fy, selection }: { fy: number; selection: Selection }) {
+function MaterialRows({ fy, selection, onClose }: { fy: number; selection: Selection; onClose: () => void }) {
   const [page, setPage] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
+  const exportRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => exportRequest.current?.abort(), [])
   const { month, metric } = selection
+  const filters = { fy: String(fy), month, metric, ...selection.filters }
   const query = useQuery({
     queryKey: ['materials', fy, month, metric, page, selection.filters],
     queryFn: ({ signal }) => api<MaterialResponse>('materials?' + new URLSearchParams({
-      fy: String(fy), month, metric, page: String(page), ...selection.filters,
+      ...filters, page: String(page),
     }), signal),
   })
   const data = query.data
   const visibleColumns = data?.columns ?? columns
+  const subtitle = [label[metric], monthLabel(month), state(selection.pair, metric), selection.name].filter(Boolean).join(' · ')
+
+  async function runExport(type: 'excel' | 'pdf') {
+    if (exportRequest.current || !data?.count) return
+    const controller = new AbortController()
+    exportRequest.current = controller
+    setExporting(true)
+    setExportError('')
+    try {
+      const requestedPageSize = 500
+      const fetchPage = (page: number) => api<MaterialResponse>('materials?' + new URLSearchParams({
+        ...filters, page: String(page), pageSize: String(requestedPageSize),
+      }), controller.signal)
+      const first = await fetchPage(0)
+      if (!first.rows.length) throw new Error('No matching material records are available to download.')
+      // Older API servers ignore pageSize and return 25 rows per page.
+      const batchSize = first.rows.length
+      const pageCount = Math.ceil(first.count / batchSize)
+      const rows = [...first.rows]
+      const concurrency = 6
+      for (let start = 1; start < pageCount; start += concurrency) {
+        const pages = await Promise.all(Array.from({ length: Math.min(concurrency, pageCount - start) },
+          (_, index) => fetchPage(start + index)))
+        for (const next of pages) {
+          if (next.count !== first.count) throw new Error('Material records changed. Please retry the download.')
+          rows.push(...next.rows)
+        }
+      }
+      if (rows.length !== first.count) throw new Error('Could not load all material records. Please retry.')
+      await exportMaterials(type, `pidilite-material-details-${month}-${metric}`, subtitle, first.columns ?? columns, rows.map(row => row.material))
+    } catch (error) {
+      if (!controller.signal.aborted) setExportError(error instanceof Error ? error.message : 'Material download failed.')
+    } finally {
+      exportRequest.current = null
+      if (!controller.signal.aborted) setExporting(false)
+      controller.abort()
+    }
+  }
 
   return <>
+    <div className="panel-header">
+      <div><h2 id="material-heading">Material Details</h2><p>{subtitle}</p></div>
+      <div className="material-actions">
+        <Button className="excel-download" aria-label="Download material details Excel" disabled={exporting || !data?.count} onClick={() => runExport('excel')}><FileSpreadsheet /> Excel</Button>
+        <Button className="pdf-download" aria-label="Download material details PDF" disabled={exporting || !data?.count} onClick={() => runExport('pdf')}><FileText /> PDF</Button>
+        <Button aria-label="Close material details" autoFocus onClick={onClose}><X /></Button>
+      </div>
+    </div>
+    {exporting && <p className="material-status" role="status">Preparing material download…</p>}
+    {exportError && <p className="material-status" role="alert">{exportError}</p>}
     {query.isPending && <p className="material-status" role="status">Loading material details…</p>}
     {query.isError && <p className="material-status" role="alert">{query.error.message} <Button onClick={() => query.refetch()}>Retry</Button></p>}
     {data && !data.available && <p className="material-status">Material details will be available after the source workbook is re-imported.</p>}
@@ -80,6 +134,10 @@ export function Pivot({ fy, months }: { fy: number; months: string[] }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const params = new URLSearchParams({ fy: String(fy), group, metric, sort, page: String(page) })
+  if (months.length < 12) {
+    params.set('from', months[0])
+    params.set('to', months[months.length - 1])
+  }
   if (search.trim()) params.set('search', search.trim())
   if (category) params.set('category', category)
   if (month) params.set('month', month)
@@ -104,7 +162,7 @@ export function Pivot({ fy, months }: { fy: number; months: string[] }) {
     dialog.current?.showModal()
   }
   const clear = () => { setSearch(''); setCategory(''); setMonth(''); setPage(0) }
-  const totalLabel = month ? monthLabel(month, false) + ' Total' : 'FY Grand Total'
+  const totalLabel = month ? monthLabel(month, false) + ' Total' : months.length === 12 ? 'FY Grand Total' : 'Period Total'
   const exportFilters = [
     groups.find(option => option.value === group)?.label,
     views.find(option => option.value === metric)?.label,
@@ -168,13 +226,7 @@ export function Pivot({ fy, months }: { fy: number; months: string[] }) {
     <dialog ref={dialog} className="material-dialog" aria-labelledby="material-heading" data-export-hide
       onClose={() => setSelection(null)} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
       <div className="material-content">
-        <div className="panel-header">
-          <div><h2 id="material-heading">Material Details</h2>
-            {selection && <p><strong style={{ color: colors[selection.metric] }}>{label[selection.metric]}</strong> · {monthLabel(selection.month)} · {state(selection.pair, selection.metric)}{selection.name && <> · {selection.name}</>}</p>}
-          </div>
-          <Button aria-label="Close material details" onClick={() => dialog.current?.close()}><X /></Button>
-        </div>
-        {selection && <MaterialRows fy={fy} selection={selection} />}
+        {selection && <MaterialRows fy={fy} selection={selection} onClose={() => dialog.current?.close()} />}
       </div>
     </dialog>
   </section>

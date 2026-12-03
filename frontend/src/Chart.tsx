@@ -7,7 +7,7 @@ import { useChartReveal } from './chartReveal'
 
 use([BarChart, HeatmapChart, LineChart, GridComponent, TooltipComponent, VisualMapComponent, MarkPointComponent, AriaComponent, CanvasRenderer])
 export type ChartOption = EChartsCoreOption
-export function Chart({ option, name, height }: { option: ChartOption; name: string; height: number }) {
+export function Chart({ option, name, height, onSelect }: { option: ChartOption; name: string; height: number; onSelect?: (index: number) => void }) {
   const element = useRef<HTMLDivElement>(null)
   const chart = useRef<ReturnType<typeof init> | null>(null)
   const { ready, animate } = useChartReveal(element)
@@ -26,5 +26,12 @@ export function Chart({ option, name, height }: { option: ChartOption; name: str
       ...option,
     }, { replaceMerge: ['series', 'xAxis', 'yAxis', 'grid', 'visualMap'] })
   }, [option, animate, ready])
+  useEffect(() => {
+    const instance = chart.current
+    if (!instance || !onSelect) return
+    const select = ({ dataIndex }: { dataIndex: number }) => onSelect(dataIndex)
+    instance.on('click', 'series.bar', select)
+    return () => { instance.off('click', select) }
+  }, [onSelect, ready])
   return <div ref={element} role="img" aria-label={name} style={{ width: '100%', height, overflow: 'hidden' }} />
 }

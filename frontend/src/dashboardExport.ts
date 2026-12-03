@@ -1,6 +1,6 @@
 import logo from './assets/pidilite-official.jpg'
 
-function download(blob: Blob, filename: string) {
+export function download(blob: Blob, filename: string) {
   const href = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = href

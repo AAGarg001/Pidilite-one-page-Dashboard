@@ -1,16 +1,16 @@
 import { Award, Leaf, Recycle, Target } from 'lucide-react'
 import { Area, Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { format, fyLabel, monthLabel, type TargetMonth } from './model'
+import { format, monthLabel, type TargetMonth } from './model'
 
 const attainment = (achieved: number, target: number) => target > 0 ? 100 * achieved / target : null
 const percent = (value: number | null) => value == null ? '—' : format(value) + '%'
 const metrics = [
-  { key: 'target', title: 'FY target', legend: 'Target (MT)', icon: Target, color: '#1566d6' },
-  { key: 'achieved', title: 'FY achieved', legend: 'Achieved (MT)', icon: Leaf, color: '#008e6a' },
-  { key: 'rate', title: 'FY attainment', legend: 'Attainment Rate (%)', icon: Award, color: '#159c41' },
+  { key: 'target', title: 'target', legend: 'Target (MT)', icon: Target, color: '#1566d6' },
+  { key: 'achieved', title: 'achieved', legend: 'Achieved (MT)', icon: Leaf, color: '#008e6a' },
+  { key: 'rate', title: 'attainment', legend: 'Attainment Rate (%)', icon: Award, color: '#159c41' },
 ] as const
 
-export function Targets({ rows, fy }: { rows: TargetMonth[]; fy: number }) {
+export function Targets({ rows, periodLabel, fullYear }: { rows: TargetMonth[]; periodLabel: string; fullYear: boolean }) {
   const chart = rows.map(row => ({ ...row, rate: attainment(row.achieved, row.target) }))
   const target = rows.reduce((total, month) => total + month.target, 0)
   const achieved = rows.reduce((total, month) => total + month.achieved, 0)
@@ -19,25 +19,25 @@ export function Targets({ rows, fy }: { rows: TargetMonth[]; fy: number }) {
   return <section className="panel targets" aria-labelledby="pcr-targets">
     <div className="panel-header target-header">
       <span className="target-recycle"><Recycle aria-hidden="true" /></span>
-      <div><h2 id="pcr-targets">PCR Target vs Achieved</h2><p>{fyLabel(fy)} · Monthly PCR consumption (MT)</p></div>
+      <div><h2 id="pcr-targets">PCR Target vs Achieved</h2><p>{periodLabel} · Monthly PCR consumption (MT)</p></div>
     </div>
     <div className="target-summary">
       {metrics.map(({ key, title, icon: Icon, color }) => <div className={`target-kpi target-${key}`} key={key}>
         <span className="target-kpi-icon"><Icon aria-hidden="true" /></span>
-        <dl className="target-kpi-copy"><dt>{title}</dt><dd>{totals[key]}</dd></dl>
-        <div className="target-sparkline" aria-hidden="true">
+        <dl className="target-kpi-copy"><dt>{fullYear ? 'FY' : 'Period'} {title}</dt><dd>{totals[key]}</dd></dl>
+        {chart.length > 1 && <div className="target-sparkline" aria-hidden="true">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chart} accessibilityLayer={false} margin={{ top: 5, right: 3, bottom: 5, left: 3 }}>
               <YAxis hide domain={['dataMin', 'dataMax']} />
               <Line dataKey={key} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
-        </div>
+        </div>}
       </div>)}
     </div>
     <div className="target-plot">
     <div className="target-chart-scroll" role="region" aria-label="Monthly PCR targets and consumption" tabIndex={0}>
-      <div className="monthly-chart target-chart">
+      <div className="monthly-chart target-chart" style={{ minWidth: Math.max(280, rows.length * 42 + 128) }}>
         <ResponsiveContainer width="100%" height="100%" debounce={30}>
           <ComposedChart data={chart} margin={{ top: 18, right: 5, bottom: 6, left: 8 }} barGap={3}>
             <defs>
