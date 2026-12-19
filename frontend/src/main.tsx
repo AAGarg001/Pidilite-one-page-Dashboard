@@ -7,7 +7,7 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/geist'
 import { Composition } from './RechartsViews'
 import { Targets } from './Targets'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useReducedMotion } from 'motion/react'
@@ -17,8 +17,10 @@ import { Tabs } from './components/ui/tabs'
 import { Sidebar } from './Sidebar'
 import { Trend, Distribution } from './Visuals'
 import { Pivot } from './Pivot'
+import { Footprint } from './Footprint'
 import { api, format, fyLabel, monthLabel, type Summary } from './model'
 import './styles.css'
+import { Users } from './Users'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } })
 const periodOptions = [
@@ -49,6 +51,13 @@ function Definitions({ data, dialog }: { data: Summary | undefined; dialog: Reac
   </dialog>
 }
 function App() {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const update = () => setHash(location.hash)
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  const procured = hash === '#procured' || hash === '#overview'
   const [introShowing, setIntroShowing] = useState(shouldPlayIntro)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('pidilite-sidebar') === 'collapsed')
   const [exporting, setExporting] = useState(false)
@@ -56,12 +65,12 @@ function App() {
   const report = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const reduced = useReducedMotion()
-  const years = useQuery({ queryKey: ['years'], queryFn: ({ signal }) => api<number[]>('years', signal) })
+  const years = useQuery({ enabled: procured, queryKey: ['years'], queryFn: ({ signal }) => api<number[]>('years', signal) })
   const [selectedYear, setSelectedYear] = useState<number>()
   const [period, setPeriod] = useState<Period>('fy')
   const [monthIndex, setMonthIndex] = useState(0)
   const [quarter, setQuarter] = useState(0)
-  const fy = selectedYear ?? years.data?.[0]
+  const fy = years.data?.length ? selectedYear ?? years.data[0] : undefined
   const months = fy ? Array.from({ length: 12 }, (_, index) =>
     `${fy + Math.floor((index + 3) / 12)}-${String((index + 3) % 12 + 1).padStart(2, '0')}`) : []
   const params = new URLSearchParams({ fy: String(fy) })
@@ -70,7 +79,7 @@ function App() {
     params.set('to', months[period === 'month' ? monthIndex : quarter * 3 + 2])
   }
   if (period === 'ytd') params.set('ytd', '1')
-  const summary = useQuery({ queryKey: ['summary', params.toString()], queryFn: ({ signal }) => api<Summary>('summary?' + params, signal), enabled: !!fy })
+  const summary = useQuery({ queryKey: ['summary', params.toString()], queryFn: ({ signal }) => api<Summary>('summary?' + params, signal), enabled: procured && !!fy })
   const activeMonths = summary.data?.months
   const periodLabel = activeMonths?.length
     ? [activeMonths[0], ...(activeMonths.length > 1 ? [activeMonths[activeMonths.length - 1]] : [])].map(month => monthLabel(month)).join(' – ')
@@ -97,9 +106,9 @@ function App() {
     }
   }
   return <><div inert={introShowing && !reduced} className={'workspace' + (collapsed ? ' rail-collapsed' : '')}>
-    <Sidebar collapsed={collapsed} toggle={() => { localStorage.setItem('pidilite-sidebar', collapsed ? 'expanded' : 'collapsed'); setCollapsed(!collapsed) }} />
-    <div className="workspace-main"><header className="topbar"><div className="topbar-inner">
-      <span className="workspace-label">Procurement <span>/</span> Dashboard</span>
+    <Sidebar active={procured ? "#procured" : hash || "#dashboard"} collapsed={collapsed} toggle={() => { localStorage.setItem('pidilite-sidebar', collapsed ? 'expanded' : 'collapsed'); setCollapsed(!collapsed) }} />
+    <div className="workspace-main">{procured ? <><header className="topbar"><div className="topbar-inner">
+      <span className="workspace-label">Plastic Packaging <span>/</span> Procured</span>
       <div className="top-actions">
         <Button className="definitions-button" aria-label="Data &amp; definitions" onClick={() => dialog.current?.showModal()}><Info /><span>Data &amp; definitions</span></Button>
         <div className="report-downloads" aria-label="Download dashboard">
@@ -145,12 +154,17 @@ function App() {
       {exportError && <p role="alert" className="export-status" data-export-hide>{exportError}</p>}
       {exporting && <p role="status" className="export-status" data-export-hide>Preparing dashboard download?</p>}
       {error ? <section className="panel placeholder" role="alert"><h2>Procurement data unavailable</h2><p>{error.message}</p><Button onClick={() => years.error ? years.refetch() : summary.refetch()}>Retry</Button></section>
+        : years.data?.length === 0 ? <section className="panel placeholder" role="status">
+            <h2>No procurement data imported yet</h2>
+            <p>Once the procurement workbook has been imported, refresh to load the dashboard.</p>
+            <Button disabled={years.isFetching} onClick={() => years.refetch()}><RefreshCw />Refresh</Button>
+          </section>
         : !summary.data || !fy ? <section className="panel placeholder" role="status"><p>Loading procurement data…</p></section>
           : <><Composition data={summary.data} />{summary.data.targets?.length ? <Targets rows={summary.data.targets} periodLabel={periodLabel} fullYear={summary.data.months.length === 12 && period === 'fy'} /> : null}
             <Pivot key={params.toString()} fy={fy} months={summary.data.months} />
             <Trend data={summary.data} /><Distribution key={`distribution-${params}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
-    </main></ExportingDashboard.Provider></div>
+    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : !hash || hash === '#dashboard' ? <Footprint /> : <main />}</div>
     <Definitions data={summary.data} dialog={dialog} />
   </div><Intro onDone={() => setIntroShowing(false)} /></>
 }

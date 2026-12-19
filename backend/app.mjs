@@ -3,15 +3,11 @@ import ExcelJS from 'exceljs'
 import { z } from 'zod'
 import { fileURLToPath, URL } from 'node:url'
 import Decimal from 'decimal.js'
-import { connect, db, categories, categoryMatch, displayCategory, measures, monthsFor } from './db.mjs'
+import { db, categories, displayCategory, measures, monthsFor } from './db.mjs'
 
 Decimal.set({ precision: 34 })
 export const app = express()
 app.disable('x-powered-by')
-app.use('/api', async (req, res, next) => {
-  await connect()
-  next()
-})
 const fit = z.coerce.number().int().min(1900).max(9998)
 const searchFilter = z.string().max(300).optional()
 const vendorFilter = z.string().max(300).optional()
@@ -37,24 +33,23 @@ const filters = z.object({
 }, { path: ['month'] })
 const cache = new Map()
 async function dataset() {
-  const record = await db().collection('datasets').findOne({ _id: 'active' })
+  const { rows: [record] } = await db().query('SELECT id, metadata FROM procurement."Procured Data metadata" WHERE active')
   if (!record) throw Object.assign(new Error('Import the workbook to initialize the dashboard.'), { status: 503 })
-  return record
-}/*  */
+  return { ...record.metadata, id: record.id }
+}
 async function facts(record, fy) {
   if (!record.years.includes(fy)) throw Object.assign(new Error('Financial year unavailable'), { status: 404 })
-  const key = record.collection + ':' + fy
+  const key = record.id + ':' + fy
   if (!cache.has(key)) {
     if (cache.size >= 12) cache.delete(cache.keys().next().value)
-    const metrics = Object.fromEntries(measures.flatMap(metric => [
-      [metric, { $sum: '$' + metric }],
-      [metric + 'Count', { $sum: { $cond: [{ $ne: ['$' + metric, null] }, 1, 0] } }],
-    ]))
-    const request = db().collection(record.collection).aggregate([
-      { $match: { fy } },
-      { $group: { _id: { month: '$month', vendor: '$vendor', category: '$category',
-        materialGroup: { $ifNull: ['$material.materialGroupDescription', ''] } }, ...metrics } },
-    ]).toArray()
+    const request = db().query(`
+      SELECT month, vendor, category, coalesce(material->>'materialGroupDescription', '') AS "materialGroup",
+             sum(plastic)::text AS plastic, sum(recycled)::text AS recycled
+      FROM procurement."Procured Data"
+      WHERE dataset_id = $1 AND fy = $2
+      GROUP BY 1, 2, 3, 4
+      ORDER BY 1, 2, 3, 4
+    `, [record.id, fy]).then(result => result.rows)
     cache.set(key, request)
     request.catch(() => { if (cache.get(key) === request) cache.delete(key) })
   }
@@ -75,7 +70,7 @@ function serialize(pair) {
 function group(rows, key) {
   const index = new Map()
   for (const row of rows) {
-    const name = key(row._id)
+    const name = key(row)
     if (!index.has(name)) index.set(name, [])
     index.get(name).push(row)
   }
@@ -83,12 +78,7 @@ function group(rows, key) {
 }
 function sum(rows) {
   const result = empty()
-  for (const row of rows) {
-    append(result, Object.fromEntries(measures.map(metric => {
-      const value = row[metric]
-      return [metric, row[metric + 'Count'] ? value.toString() : null]
-    })))
-  }
+  for (const row of rows) append(result, row)
   return serialize(result)
 }
 function series(rows, months) {
@@ -97,7 +87,7 @@ function series(rows, months) {
 }
 const matchesVendor = (vendor, search) => vendor.toLowerCase().includes(search.toLowerCase())
 function buildPivot(rows, months, options) {
-  const selected = rows.filter(({ _id: id }) =>
+  const selected = rows.filter(id =>
     months.includes(id.month) &&
     (!options.vendor || options.vendor === id.vendor) &&
     (!options.category || options.category === displayCategory(id.category)) &&
@@ -126,9 +116,37 @@ function buildPivot(rows, months, options) {
   })
   return { entries, total: series(selected, months) }
 }
+app.get('/api/footprint', async (_req, res) => {
+  const { rows } = await db().query(`
+    WITH sales AS (
+      SELECT trim(cells->>'A') fg, trim(cells->>'C') state,
+        sum((cells->>'O')::numeric) fp, sum((cells->>'D')::numeric) qty
+      FROM "Footprint Packaging"
+      WHERE sheet='Sales Statewise' AND row_no>2 AND jsonb_typeof(cells->'O')='number'
+      GROUP BY 1,2
+    ), weights AS (
+      SELECT fg,state,qty/nullif(sum(qty) OVER w,0) sales_share,
+        fp/nullif(sum(fp) OVER w,0) fp_share
+      FROM sales WINDOW w AS (PARTITION BY fg)
+    ), bom AS MATERIALIZED (
+      SELECT trim(cells->>'A') fg, trim(cells->>'N') category, trim(cells->>'T') format,
+        trim(cells->>'Q') moc, trim(cells->>'U') fy, trim(cells->>'V') division,
+        CASE WHEN jsonb_typeof(cells->'R')='number' THEN (cells->>'R')::numeric ELSE 0 END fp,
+        CASE WHEN jsonb_typeof(cells->'K')='number' THEN (cells->>'K')::numeric ELSE 0 END qty
+      FROM "Footprint Packaging" WHERE sheet='BOM' AND row_no>3 AND cells ? 'U'
+    )
+    SELECT category,format,moc,fy,division,state,
+      sum(fp*coalesce(fp_share,sales_share,1))::float8 fp,
+      sum(qty*coalesce(sales_share,fp_share,1))::float8 sales
+    FROM bom LEFT JOIN weights USING(fg)
+    GROUP BY 1,2,3,4,5,6
+`)
+  res.json(rows)
+})
+
 app.get('/api/years', async (req, res) => {
-  const { years } = await dataset()
-  res.json(years)
+  const { rows } = await db().query(`SELECT metadata->'years' AS years FROM procurement."Procured Data metadata" WHERE active`)
+  res.json(rows[0]?.years ?? [])
 })
 app.get('/api/summary', async (req, res) => {
   const options = z.object({ ...periodFields, ytd: z.literal('1').optional() })
@@ -138,11 +156,11 @@ app.get('/api/summary', async (req, res) => {
   const allRows = await facts(record, fy)
   let months = periodMonths(options)
   if (options.ytd) {
-    const observed = new Set(allRows.map(row => row._id.month))
+    const observed = new Set(allRows.map(row => row.month))
     const lastMonth = months.findLastIndex(month => observed.has(month))
     if (lastMonth >= 0) months = months.slice(0, lastMonth + 1)
   }
-  const rows = allRows.filter(row => months.includes(row._id.month))
+  const rows = allRows.filter(row => months.includes(row.month))
   const byCategory = group(rows, id => displayCategory(id.category))
   const ordered = [...categories, 'Other / uncategorized']
   const byVendor = [...group(rows, id => id.vendor)].map(([name, items]) => ({ name, ...series(items, months) }))
@@ -178,22 +196,21 @@ app.get('/api/materials', async (req, res) => {
   const record = await dataset()
   if (!record.years.includes(fy)) return res.status(404).json({ error: 'Financial year unavailable' })
   if (!record.materialDetails) return res.json({ available: false, rows: [], count: 0 })
-  const collection = db().collection(record.collection)
-  const match = { fy, month, [metric]: { $type: 'decimal', $ne: 0 } }
-  if (category) match.category = categoryMatch(category)
-  if (vendor) {
-    if (search && !matchesVendor(vendor, search)) return res.json({ available: true, rows: [], count: 0 })
-    match.vendor = vendor
-  } else if (search) {
-    const vendors = new Set((await facts(record, fy)).map(row => row._id.vendor))
-    match.vendor = { $in: [...vendors].filter(vendor => matchesVendor(vendor, search)) }
-  }
-  const [rows, count] = await Promise.all([
-    collection.find(match, { projection: { _id: 0, line: 1, material: 1 } })
-      .sort({ line: 1 }).skip(page * pageSize).limit(pageSize).toArray(),
-    collection.countDocuments(match),
-  ])
-  res.json({ available: true, rows, count, columns: record.materialColumns })
+  const quantity = metric === 'plastic' ? 'plastic' : 'recycled'
+  const { rows: [result] } = await db().query(`
+    WITH matches AS (
+      SELECT line, material FROM procurement."Procured Data"
+      WHERE dataset_id = $1 AND fy = $2 AND month = $3 AND ${quantity} <> 0
+        AND ($4::text IS NULL OR vendor = $4)
+        AND ($5::text IS NULL OR strpos(lower(vendor), lower($5)) > 0)
+        AND ($6::text IS NULL OR CASE WHEN category = ANY($7::text[]) THEN category
+             ELSE 'Other / uncategorized' END = $6)
+    )
+    SELECT (SELECT count(*)::int FROM matches) AS count,
+      coalesce(jsonb_agg(page ORDER BY page.line), '[]'::jsonb) AS rows
+    FROM (SELECT line, material FROM matches ORDER BY line LIMIT $8 OFFSET $9) page
+  `, [record.id, fy, month, vendor || null, search || null, category, categories, pageSize, page * pageSize])
+  res.json({ available: true, ...result, columns: record.materialColumns })
 })
 app.get('/api/pivot', async (req, res) => {
   const options = filters.parse(req.query)
@@ -249,6 +266,6 @@ app.get(['/dashboard', '/'], (req, res) => res.sendFile(fileURLToPath(new URL('.
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error)
   if (error instanceof z.ZodError) return res.status(400).json({ error: 'Invalid dashboard filters' })
-  if (!error.status) console.error(error)
+  if (!error.status) console.error(error.code || error.name)
   res.status(error.status || 500).json({ error: error.status ? error.message : 'Could not load procurement data' })
 })

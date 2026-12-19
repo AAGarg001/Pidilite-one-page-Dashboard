@@ -10,7 +10,8 @@
     "build": "vite build frontend",
     "typecheck": "tsc -p frontend/tsconfig.json",
     "lint": "eslint frontend/src backend api",
-    "check": "npm run lint && npm run typecheck"
+    "check": "npm run lint && npm run typecheck",
+    "db:setup": "node backend/setup.mjs"
   },
   "keywords": [],
   "author": "",
@@ -43,8 +44,8 @@
     "html2canvas-pro": "^2.5.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.82.0",
-    "mongoose": "^9.13.1",
     "motion": "^14.14.0",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-countup": "^6.5.3",
     "react-dom": "^19.3.1",

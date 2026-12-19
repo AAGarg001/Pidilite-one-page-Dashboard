@@ -11,3 +11,4 @@ artifacts/
 .env.*
 !.env.example
 .vercel/
+frontend/src/users.local.json

@@ -1,21 +1,23 @@
+import { URL } from 'node:url'
 import 'dotenv/config'
-import mongoose from 'mongoose'
+import pg from 'pg'
 
-let connection
-export async function connect() {
-  if (mongoose.connection.readyState === 1) return
-  const uri = process.env.MONGODB_URI
-  if (process.env.VERCEL && !uri) {
-    throw Object.assign(new Error('MONGODB_URI is missing from the deployment.'), { status: 503 })
-  }
-  connection ??= mongoose.connect(uri || 'mongodb://127.0.0.1:27017/pidilite_procurement', {
-    ...(/^mongodb(?:\+srv)?:\/\/[^/?]+\/?(?:\?|$)/.test(uri || '') && { dbName: 'pidilite_procurement' }),
-    serverSelectionTimeoutMS: 8000,
-  }).finally(() => { connection = undefined })
-  await connection
+let pool
+export function db() {
+  if (pool) return pool
+  if (!process.env.DATABASE_URL) throw Object.assign(new Error('DATABASE_URL is missing.'), { status: 503 })
+  const url = new URL(process.env.DATABASE_URL)
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error('Expected a PostgreSQL DATABASE_URL')
+  if (url.hostname.endsWith('.neon.tech')) url.searchParams.set('sslmode', 'verify-full')
+  pool = new pg.Pool({
+    connectionString: url.href, max: 4, connectionTimeoutMillis: 15000,
+    idleTimeoutMillis: 10000, enableChannelBinding: true, allowExitOnIdle: true,
+  })
+  pool.on('error', error => console.error('Idle PostgreSQL connection failed', error.code))
+  return pool
 }
-export const db = () => mongoose.connection.db
-export const decimal = value => mongoose.Types.Decimal128.fromString(value)
+export const connect = () => db().query('SELECT 1')
+
 export const monthsFor = fy => Array.from({ length: 12 }, (_, index) => {
   const month = (index + 3) % 12 + 1
   return `${fy + Number(month < 4)}-${String(month).padStart(2, '0')}`
@@ -30,12 +32,6 @@ export const displayCategory = category => {
   const normalized = normalizeCategory(category)
   return categories.includes(normalized) ? normalized : 'Other / uncategorized'
 }
-export function categoryMatch(category) {
-  const aliases = [...categoryAliases.keys()]
-  return category === 'Other / uncategorized'
-    ? { $nin: [...categories, ...aliases] }
-    : { $in: [category, ...aliases.filter(alias => normalizeCategory(alias) === category)] }
-}
 export const measures = ['plastic', 'recycled']
 
 export const materialFields = {
@@ -47,4 +43,15 @@ export const materialFields = {
   grQuantity: 'GR Qty.',
   materialGroupDescription: 'Material Group Description',
   pmCategory: 'PM CATEGORY',
+}
+
+export async function insertBatch(client, next, rows) {
+  await client.query(`
+    INSERT INTO procurement."Procured Data"
+      (dataset_id, line, grn_date, month, fy, vendor, code, number, category, category_raw, material, plastic, recycled)
+    SELECT $1, line, date, month, fy, vendor, code, number, category, "categoryRaw", material, plastic, recycled
+    FROM jsonb_to_recordset($2::jsonb) AS r(
+      line int, date date, month text, fy int, vendor text, code text, number text,
+      category text, "categoryRaw" text, material jsonb, plastic numeric, recycled numeric)
+  `, [next, JSON.stringify(rows)])
 }

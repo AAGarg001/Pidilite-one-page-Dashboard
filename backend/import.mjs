@@ -1,9 +1,10 @@
+import { URL } from 'node:url'
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { basename } from 'node:path'
 import ExcelJS from 'exceljs'
-import mongoose from 'mongoose'
-import { connect, db, decimal, materialFields, monthsFor, normalizeCategory } from './db.mjs'
+import { readFile } from 'node:fs/promises'
+import { insertBatch, db, materialFields, monthsFor, normalizeCategory } from './db.mjs'
 
 const source = 'GRN Dump from Apr-Mar 25 - 26'
 const targetSource = 'Target Format'
@@ -75,23 +76,22 @@ function quantity(value, metric) {
   const input = clean(value)
   if (!input) { audit.missing[metric]++; return null }
   if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(input)) { audit.invalid[metric]++; return null }
-  try {
-    const parsed = decimal(input)
-    if (Number(input) === 0 && typeof value === 'string') audit.textZero[metric]++
-    if (Number(input) < 0) audit.negative[metric]++
-    return parsed
-  } catch { audit.invalid[metric]++; return null }
+  if (!Number.isFinite(Number(input))) { audit.invalid[metric]++; return null }
+  if (Number(input) === 0 && typeof value === 'string') audit.textZero[metric]++
+  if (Number(input) < 0) audit.negative[metric]++
+  return input
 }
-await connect()
-const datasets = db().collection('datasets')
-const next = 'grn_' + randomUUID().replaceAll('-', '')
-let published = false
+const client = await db().connect()
+const next = randomUUID()
 try {
-  const active = await datasets.findOne({ _id: 'active' })
+  await client.query('BEGIN')
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('procurement.import'))")
+  await client.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'))
+  const { rows: [active] } = await client.query(`SELECT metadata->>'version' AS version FROM procurement."Procured Data metadata" WHERE active`)
   if (active?.version === version) {
     console.log('Workbook is already active. No additional rows imported.')
   } else {
-    const collection = db().collection(next)
+    await client.query(`INSERT INTO procurement."Procured Data metadata" (id, metadata) VALUES ($1, '{}')`, [next])
     const workbook = new ExcelJS.stream.xlsx.WorkbookReader(file, { sharedStrings: 'cache', styles: 'cache', worksheets: 'emit' })
     const periods = new Set()
     let columns
@@ -145,20 +145,18 @@ try {
           plastic: quantity(plasticValue, 'plastic'), recycled: quantity(recycledValue, 'recycled'),
         })
         audit.accepted++
-        if (batch.length === 3000) { await collection.insertMany(batch); batch = [] }
+        if (batch.length === 3000) { await insertBatch(client, next, batch); batch = [] }
       }
     }
     if (!columns || !audit.accepted) throw new Error('No valid source rows found')
     if (!targets || !periods.has(targets.fy)) throw new Error('Target Format year does not match the GRN dump')
-    if (batch.length) await collection.insertMany(batch)
-    await collection.createIndex({ fy: 1, month: 1, category: 1, vendor: 1 })
-    await collection.createIndex({ fy: 1, month: 1, line: 1 })
+    if (batch.length) await insertBatch(client, next, batch)
     const metadata = {
       materialDetails: true,
       materialColumns: Object.entries(materialFields),
       recycledHeader,
       targets,
-      version, collection: next, filename: basename(file), source, importedAt: new Date(),
+      version, filename: basename(file), source, importedAt: new Date(),
       minDate, maxDate, years: [...periods].sort((a, b) => b - a),
       audit: { ...audit,
         idsWithMultipleNames: [...ids.values()].filter(values => values.size > 1).length,
@@ -168,11 +166,15 @@ try {
         }).length,
       },
     }
-    await datasets.replaceOne({ _id: 'active' }, { _id: 'active', ...metadata }, { upsert: true })
-    published = true
-    console.log(JSON.stringify({ ...metadata, collection: undefined }, null, 2))
+    await client.query('UPDATE procurement."Procured Data metadata" SET active = false WHERE active')
+    await client.query('UPDATE procurement."Procured Data metadata" SET metadata = $1, active = true WHERE id = $2', [metadata, next])
   }
+  await client.query('COMMIT')
+  if (active?.version !== version) console.log('Imported rows:', audit.accepted)
+} catch (error) {
+  await client.query('ROLLBACK').catch(() => {})
+  throw error
 } finally {
-  if (!published) await db().collection(next).drop().catch(() => {})
-  await mongoose.disconnect()
+  client.release()
+  await db().end()
 }

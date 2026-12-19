@@ -1,28 +1,32 @@
 # Pidilite | Plastic Procurement Dashboard
 
-A single-page procurement dashboard for the supplied workbook. The React and Vite app lives in `frontend/`. The Express API and MongoDB importer live in `backend/`. Vercel uses `api/` to serve the Express routes.
+A single-page procurement dashboard for the supplied workbook. The React and Vite app lives in `frontend/`. The Express API and Neon PostgreSQL importer live in `backend/`. Vercel uses `api/` to serve the Express routes.
 
 ## Run locally on Windows
 
-Use Node.js 24 and npm. Run these commands from the repository root. After copying the template, set `MONGODB_URI` in the ignored `.env` file to the Atlas connection string for `pidilite_procurement` before running the import.
+Use Node.js 24 and npm. Run these commands from the repository root. Set DATABASE_URL in the ignored .env file to your pooled Neon connection string. Keep TLS enabled.
 
 ```powershell
 npm.cmd ci
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Configure DATABASE_URL before continuing
+npm.cmd run db:setup
 npm.cmd run import -- 'C:/Users/AniketYadav/Downloads/PIL_Plastic Procurement.V3.xlsx'
 npm.cmd run build
 npm.cmd start
 ```
 
-Open http://127.0.0.1:4173/dashboard. For hot reload, keep the API running on port 4173 and run `npm.cmd run dev` in a second terminal.
+Open http://127.0.0.1:4173/dashboard#procured. For hot reload, keep the API running on port 4173 and run `npm.cmd run dev` in a second terminal.
 
 The API binds to loopback. This workspace started without an authentication system. A shared deployment requires access controls suitable for internal vendor data. Store the workbook outside the project and keep the database URI on the server.
 
 ## CI and deployment
 
-GitHub Actions runs lint, TypeScript, the frontend build, and an API module smoke check on pull requests and pushes to `main`. CI uses no Atlas credentials or workbook. The connected Vercel project deploys `main` from the repository root and also runs lint and TypeScript as part of its build.
+GitHub Actions runs lint, TypeScript, the frontend build, and an API module smoke check on pull requests and pushes to `main`. CI uses no Neon credentials or workbook. The connected Vercel project deploys `main` from the repository root and also runs lint and TypeScript as part of its build.
 
-Set `MONGODB_URI` as a Production secret in Vercel and redeploy after changing it. Import the workbook separately with `npm run import` so only the Atlas database receives the records. Use a read-only Atlas account for the deployed dashboard when the importer has its own credentials.
+Set DATABASE_URL as a server-side Production secret in Vercel and redeploy. Use a read-only Neon role with USAGE on schema procurement and SELECT on its tables. Run the importer separately with a write role. The first setup needs schema creation privileges.
+
+The importer creates the schema if needed and publishes one active dataset transactionally. Identical active workbooks are skipped. Earlier datasets remain in procurement."Procured Data" and procurement."Procured Data metadata". Quantities use NUMERIC, with missing values stored as NULL.
 
 ## Verification
 
@@ -52,7 +56,7 @@ python tests/reconcile.py 'C:/Users/AniketYadav/Downloads/PIL_Plastic Procuremen
 - Imported 146,235 valid source rows spanning 1 April 2025 through 31 March 2026. Two empty rows were skipped. No accepted rows had a GRN month mismatch.
 - Recycled quantities use column AJ, `Final Recycled qty (in MT)`. The material popup uses the eight light-blue source headers.
 - The `Target Format` sheet provides 12 monthly PCR comparisons. Its FY target is 4,410 MT and its achieved quantity is 3,281.22503427 MT.
-- The workbook, raw GRN rows and private MongoDB URI stay on the server. Screenshots containing vendor names are local artifacts.
+- The workbook, raw GRN rows and private Neon URL stay on the server. Screenshots containing vendor names are local artifacts.
 
 ## 90-second client walkthrough
 

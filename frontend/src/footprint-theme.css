@@ -1,0 +1,64 @@
+:root {
+  --brand-primary: #02438F;
+  --brand-secondary: #4BA8D8;
+  --brand-yellow: #FFD701;
+  --primary-hover: #003675;
+  --yellow-hover: #EBC500;
+  --background: #F5F8FC;
+  --surface: #FFFFFF;
+  --sidebar-background: #FFFFFF;
+  --surface-blue: #EAF4FC;
+  --surface-yellow: #FFF9DB;
+  --text-primary: var(--brand-primary);
+  --text-secondary: #64748B;
+  --text-dark: #1E293B;
+  --text-inverse: #FFFFFF;
+  --border-color: #DCE6F0;
+  --chart-grid: #E5EDF5;
+  --chart-primary: var(--brand-primary);
+  --chart-secondary: var(--brand-secondary);
+  --chart-accent: var(--brand-yellow);
+  --map-level-1: #DCEFFC;
+  --map-level-2: #AED8F2;
+  --map-level-3: #4BA8D8;
+  --map-level-4: #087BC1;
+  --map-level-5: #02438F;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 4px 16px rgba(2,67,143,.06);
+  --fp-font: "Inter Variable", Inter, Arial, Helvetica, sans-serif;
+  --fp-title: clamp(30px,2.25vw,34px);
+  --fp-section: clamp(22px,1.6vw,24px);
+  --fp-heading: 18px;
+  --fp-stat: clamp(32px,2.65cqw,40px);
+  --fp-number: clamp(26px,2.2cqw,32px);
+  --fp-body: 14px;
+  --fp-label: 13px;
+  --fp-helper: 12px;
+}
+
+.workspace:has(.fp) {
+  font: 400 var(--fp-body)/1.45 var(--fp-font);
+  background: var(--background);
+  color: var(--text-dark);
+  font-variant-numeric: tabular-nums;
+}
+.workspace:has(.fp) .dashboard-sidebar {
+  background: var(--sidebar-background);
+  border-color: var(--border-color);
+}
+.workspace:has(.fp) .nav-dashboard {
+  font-weight: 600;
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+}
+.workspace:has(.fp) .nav-dashboard svg { color: var(--brand-primary) }
+.workspace:has(.fp) .nav-dashboard:hover { background: var(--surface-blue) }
+.workspace:has(.fp) .nav-dashboard[aria-current]:not([data-rail-active]) { background: var(--brand-yellow) }
+.workspace:has(.fp) .nav-dashboard .dashboard-glyph i { --tile-color: var(--brand-primary) }
+.workspace:has(.fp) :is(button,a,input,summary):focus-visible {
+  outline: 3px solid var(--map-level-4);
+  outline-offset: 2px;
+}
+.fp :is(h1,h2,h3),.workspace:has(.fp) .nav-dashboard{font-family:var(--fp-font)}
