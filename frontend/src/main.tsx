@@ -1,4 +1,3 @@
-import { IntroFinished } from './KpiNumber'
 import { Upcoming } from './Upcoming'
 import { ExportingDashboard } from './chartReveal'
 import { exportDashboard } from './dashboardExport'
@@ -166,7 +165,7 @@ function App() {
             <Pivot key={params.toString()} fy={fy} months={summary.data.months} />
             <Trend data={summary.data} /><Distribution key={`distribution-${params}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
-    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : !hash || hash === '#dashboard' ? <IntroFinished.Provider value={!introShowing || !!reduced}><Footprint /></IntroFinished.Provider> : <Upcoming route={hash} />}</div>
+    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : !hash || hash === '#dashboard' ? <Footprint /> : <Upcoming route={hash} />}</div>
     <Definitions data={summary.data} dialog={dialog} />
   </div><Intro onDone={() => setIntroShowing(false)} /></>
 }

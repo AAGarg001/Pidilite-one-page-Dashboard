@@ -110,7 +110,7 @@ function Composition({rows,m}:{rows:Row[];m:number}){
         {items.slice(first,first+3).map((item,i)=><button className="pc-item" key={item.name}
           disabled={!!m} aria-haspopup={m?undefined:'dialog'} onClick={()=>select(item.name)}>
           <span><em>{category?item.name:first+i+1}</em>{category?'Category':item.name}<Box/></span>
-          <strong><KpiNumber value={item.fp} delay={i*45}/> t</strong>
+          <strong><KpiNumber value={item.fp}/> t</strong>
           <span>Share <b>{(item.fp/total*100).toFixed(2)}%</b></span>
           <Parcels count={3-i}/>
         </button>)}
@@ -318,7 +318,7 @@ function Report({data}:{data:Row[]}){
       {kpis.map(({label,icon:Icon,theme},i)=>
       material>=0 && i!==material+1 ? null : <div key={theme} className={'fp-metric '+theme}>
         <b><Icon aria-hidden="true"/>{label}</b>
-        <strong><KpiNumber value={values[i]} delay={i*55}/> <span className="fp-unit">t</span></strong>
+        <strong><KpiNumber value={values[i]}/> <span className="fp-unit">t</span></strong>
         <small>{material>=0?(100*plastic/base).toFixed(2)+"% of annual footprint":i?(100*values[i]/values[0]).toFixed(2)+'% of total':'All materials'}</small>
       </div>)}</div>
     <Panel composition heading={<Layers/>} material={material} title="Packaging Composition">{m=><Composition key={m} m={m} rows={scoped(m)}/>}</Panel>
