@@ -79,7 +79,7 @@
 .fp-metric b { display:flex;align-items:center;gap:10px;font-size:clamp(14px,1cqw,16px);line-height:1.25;font-weight:600;letter-spacing:-.015em }
 .fp-metric svg { width:36px;height:36px;flex:none;padding:7px;stroke-width:1.8;border-radius:10px;background:var(--surface-blue) }
 .fp-metric strong { margin-top:auto;font-weight:780;font-size:var(--fp-stat);line-height:1.14;white-space:nowrap;letter-spacing:-.05em }
-.fp-metric strong span { font-size:.68em;font-weight:650 }
+.fp-metric strong .fp-unit { font-size:.68em;font-weight:650 }
 .fp-metric small { font-weight:500;color:var(--text-primary) }
 .fp-metric.total { background:var(--brand-primary);color:var(--text-inverse);border-color:var(--brand-primary) }
 .fp-metric.total small { color:var(--text-inverse) }
@@ -122,7 +122,7 @@
 }
 .pc .pc-item:first-child { background:var(--surface-blue);border-color:var(--map-level-2) }
 .pc-item:not(:disabled):hover { transform:translateY(-2px);box-shadow:var(--shadow-card);border-color:var(--brand-secondary) }
-.pc-item span:first-child { width:100%;overflow-wrap:anywhere }
+.pc-item>span:first-child { width:100%;overflow-wrap:anywhere }
 .pc-item em { font-style:normal;font-weight:700;min-width:32px;padding:6px;text-align:center;border-radius:8px;background:var(--map-level-1) }
 .pc-item span>svg { width:20px;height:20px;flex:none;margin-left:auto }
 .pc-item strong { font-size:var(--fp-number);font-weight:700;line-height:1.15;letter-spacing:-.045em }
@@ -199,3 +199,5 @@
   .pc-leader,.pc .pc-item { font-size:12px }
   .pc-item strong { font-size:17px }
 }
+
+.kpi-count { display:inline-block;font-variant-numeric:tabular-nums }

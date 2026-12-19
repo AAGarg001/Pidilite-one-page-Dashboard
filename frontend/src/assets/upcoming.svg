@@ -1,0 +1,58 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 390" fill="none">
+  <defs>
+    <linearGradient id="wash" x2=".5" y2="1"><stop stop-color="#dcefff"/><stop offset="1" stop-color="#f6fbff"/></linearGradient>
+    <linearGradient id="paint" x2=".45" y2="1"><stop stop-color="#0099e5"/><stop offset="1" stop-color="#02438f"/></linearGradient>
+    <linearGradient id="bottle"><stop stop-color="#deedff"/><stop offset=".32" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#d4e9ff"/></linearGradient>
+    <linearGradient id="gold"><stop stop-color="#ffb900"/><stop offset=".5" stop-color="#ffe600"/><stop offset="1" stop-color="#ffca00"/></linearGradient>
+  </defs>
+  <path d="M64 311C31 243 120 225 138 168S204 89 285 88 391 9 505 24 631 77 682 142 862 190 841 311" fill="url(#wash)"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g fill="white" stroke="#acd6ff" stroke-width="3">
+      <path d="M60 312V250h30v-39h48v-29h37v84h24v47"/>
+      <path d="M105 314v-76h-15m44 62v-68h28v67m-54-75h12m-12 12h12m28-39h16m-16 11h16"/>
+      <path d="M683 227V142l64-53 66 53v154H693m90-176v-21h15v31"/>
+      <path d="M674 151l73-62 79 62" stroke="#ffd701" stroke-width="7"/>
+      <path d="M730 151h35v34h-35zm17 0v34m-17-17h35" stroke="#6db8f8"/>
+    </g>
+    <path fill="url(#gold)" d="M8 344Q137 245 333 313T892 346Q754 278 604 309T309 316 8 344"/>
+    <path fill="#ffd701" d="M16 341Q169 301 373 349T885 341Q699 366 523 328T16 341"/>
+    <path d="M174 109l-32-15m59-9-29-35m66 14-5-35" stroke="#ffd701" stroke-width="10"/>
+    <path d="M577 61l25-25m-4 54 37-15" stroke="#4ba8d8" stroke-width="7"/>
+    <ellipse cx="447" cy="349" rx="290" ry="15" fill="#02438f" opacity=".09"/>
+    <g stroke="#02438f" stroke-width="4">
+      <path d="M124 227l8-37h23l9 37" fill="#ffd701"/>
+      <path d="M124 227q-20 4-20 26l-4 70q0 20 18 20h54q17 0 17-20l-5-70q-1-22-20-26z" fill="url(#bottle)"/>
+      <rect x="122" y="215" width="44" height="18" rx="5" fill="url(#gold)"/>
+      <path d="M101 307q33 19 86-2v17q0 19-15 19h-53q-17 0-18-19" fill="url(#paint)" stroke="none"/>
+      <path d="M125 216h38m-21-30v-12h6v12"/>
+    </g>
+    <g font-family="Arial,Helvetica,sans-serif" font-weight="900" fill="#02438f" text-anchor="middle">
+      <path d="M123 266q21-22 42 0-24-10-42 0" fill="#087bc1"/>
+      <circle cx="144" cy="253" r="5" fill="#ffd701"/>
+      <text x="144" y="282" font-size="15">FEVICOL</text>
+      <g transform="rotate(-5 310 310)">
+        <path d="M229 282l124 13v32l-124 13z" fill="url(#gold)" stroke="#02438f" stroke-width="4"/>
+        <path d="M345 295h33v32h-33zM378 301l53 7v6l-53 6z" fill="url(#bottle)" stroke="#02438f" stroke-width="3"/>
+        <path d="M239 288v46" stroke="#edac00" stroke-width="5"/>
+        <text x="292" y="316" font-size="19" font-style="italic">Fevikwik</text>
+      </g>
+      <g stroke="#02438f" stroke-width="4">
+        <path d="M558 263l5 80q42 26 105 0l6-80" fill="url(#bottle)"/>
+        <path d="M561 311q28 27 55 10t55-6l-2 24q-55 31-106 0z" fill="url(#gold)" stroke="none"/>
+        <ellipse cx="616" cy="262" rx="58" ry="13" fill="white"/>
+        <ellipse cx="616" cy="265" rx="49" ry="7" fill="url(#paint)" stroke="none"/>
+        <path d="M561 275q-20 23 3 52" stroke="#087bc1"/>
+      </g>
+      <path d="M589 295q25-16 54 0-26-7-54 0" fill="#087bc1"/>
+      <circle cx="616" cy="285" r="4" fill="#ffd701"/>
+      <text x="616" y="310" font-size="18">Pidilite</text>
+    </g>
+    <g transform="rotate(18 750 271)">
+      <path d="M796 237h12q8 0 8 10v19q0 8-8 8h-51q-9 0-9 9v10" stroke="#02438f" stroke-width="6"/>
+      <rect x="694" y="217" width="105" height="34" rx="9" fill="url(#gold)"/>
+      <ellipse cx="699" cy="234" rx="6" ry="15" fill="#fff1a0"/>
+      <path d="M738 288h20l2 58q-12 13-23 0z" fill="url(#paint)" stroke="#02438f" stroke-width="3"/>
+      <circle cx="749" cy="341" r="4" fill="#ffd701"/>
+    </g>
+  </g>
+</svg>

@@ -1,3 +1,4 @@
+import { KpiNumber } from './KpiNumber'
 import { Box, MapPin, ChartColumnIncreasing, ChartPie, ArrowRight, Star } from 'lucide-react'
 import { useState } from 'react'
 import regions from './assets/india.json'
@@ -47,10 +48,10 @@ export function IndiaMap({states,material}:{states:StateValue[];material:string}
   }
   const leader=points[0]
   const metrics=[
-    {icon:Box,label:'Total footprint',value:tonnes(total)},
-    {icon:MapPin,label:'States & UTs covered',value:points.length},
+    {icon:Box,label:'Total footprint',value:<><KpiNumber value={total}/> t</>},
+    {icon:MapPin,label:'States & UTs covered',value:<KpiNumber value={points.length} places={0}/>},
     {icon:ChartColumnIncreasing,label:'Top state',value:leader.name},
-    {icon:ChartPie,label:'Top state share',value:leader.share}
+    {icon:ChartPie,label:'Top state share',value:<><KpiNumber value={leader.fp/total*100} places={2}/>%</>}
   ]
   return <>
   <div className="im-metrics">{metrics.map(({icon:Icon,label,value})=>

@@ -28,3 +28,27 @@ test('footprint dashboard keeps filters, chart and map interactions across scree
     expect(await cards.locator('strong').evaluateAll(nodes => nodes.every(n => n.scrollWidth <= n.clientWidth + 1))).toBe(true)
   }
 })
+
+test('mobile navigation reaches upcoming sections and directory without clipping', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/#upload')
+  const dock=page.locator('.mobile-dock')
+  await expect(page.getByRole('heading',{name:'Upcoming'})).toBeVisible()
+  for(const label of ['Dashboard','Plastic Packaging Consumption']){
+    await dock.getByRole('button',{name:'Plastic Packaging'}).click()
+    await dock.locator('.dock-choices').getByText(label,{exact:true}).click()
+    await expect(page.getByRole('heading',{name:'Upcoming'})).toBeVisible()
+  }
+  await dock.getByText('Users',{exact:true}).click()
+  await expect(page.locator('.identity').first()).toBeVisible()
+  for(const width of [320,390,760]){
+    await page.setViewportSize({width,height:844})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await dock.getByRole('link',{name:'Dashboard',exact:true}).click()
+  const search=page.getByRole('searchbox',{name:'Search dashboard'})
+  await search.focus({timeout:15000})
+  await expect(search).toHaveCSS('outline-style','none')
+  await expect(page.locator('.fp-metric .kpi-count').first()).toHaveText(/\d/)
+})

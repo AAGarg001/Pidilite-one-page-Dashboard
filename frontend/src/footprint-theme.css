@@ -57,7 +57,7 @@
 .workspace:has(.fp) .nav-dashboard:hover { background: var(--surface-blue) }
 .workspace:has(.fp) .nav-dashboard[aria-current]:not([data-rail-active]) { background: var(--brand-yellow) }
 .workspace:has(.fp) .nav-dashboard .dashboard-glyph i { --tile-color: var(--brand-primary) }
-.workspace:has(.fp) :is(button,a,input,summary):focus-visible {
+.workspace:has(.fp) :is(button,a,input:not(.fp-search input),summary):focus-visible {
   outline: 3px solid var(--map-level-4);
   outline-offset: 2px;
 }

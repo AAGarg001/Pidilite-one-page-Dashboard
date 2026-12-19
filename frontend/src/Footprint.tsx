@@ -1,3 +1,4 @@
+import { KpiNumber } from './KpiNumber'
 import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, ListFilter, LoaderCircle, X } from 'lucide-react'
 import { exportMaterials } from './materialExport'
 
@@ -100,7 +101,7 @@ function Composition({rows,m}:{rows:Row[];m:number}){
     <div className="pc-grid">
       <div className="pc-leader">
         <span><Layers/>Largest share &middot; {m?'Material':dimensions[dim]}</span>
-        <strong>{(leader.fp/total*100).toFixed(1)}%</strong>
+        <strong><KpiNumber value={leader.fp/total*100} places={1}/>%</strong>
         <b>{leader.name} &middot; {number(leader.fp)} t</b>
         <div className="pc-strip">{items.slice(0,3).map((item,i)=><i key={item.name} style={{flex:item.fp,opacity:i?0.48:1}}/>)}
           {items.length>3&&<i style={{flex:sum(items.slice(3)),opacity:.25}}/>}</div>
@@ -109,7 +110,7 @@ function Composition({rows,m}:{rows:Row[];m:number}){
         {items.slice(first,first+3).map((item,i)=><button className="pc-item" key={item.name}
           disabled={!!m} aria-haspopup={m?undefined:'dialog'} onClick={()=>select(item.name)}>
           <span><em>{category?item.name:first+i+1}</em>{category?'Category':item.name}<Box/></span>
-          <strong>{number(item.fp)} t</strong>
+          <strong><KpiNumber value={item.fp} delay={i*45}/> t</strong>
           <span>Share <b>{(item.fp/total*100).toFixed(2)}%</b></span>
           <Parcels count={3-i}/>
         </button>)}
@@ -317,7 +318,7 @@ function Report({data}:{data:Row[]}){
       {kpis.map(({label,icon:Icon,theme},i)=>
       material>=0 && i!==material+1 ? null : <div key={theme} className={'fp-metric '+theme}>
         <b><Icon aria-hidden="true"/>{label}</b>
-        <strong>{number(values[i])} <span>t</span></strong>
+        <strong><KpiNumber value={values[i]} delay={i*55}/> <span className="fp-unit">t</span></strong>
         <small>{material>=0?(100*plastic/base).toFixed(2)+"% of annual footprint":i?(100*values[i]/values[0]).toFixed(2)+'% of total':'All materials'}</small>
       </div>)}</div>
     <Panel composition heading={<Layers/>} material={material} title="Packaging Composition">{m=><Composition key={m} m={m} rows={scoped(m)}/>}</Panel>
