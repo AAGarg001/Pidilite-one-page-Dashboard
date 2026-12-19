@@ -1,3 +1,4 @@
+import { SectionSkeleton } from './FootprintSkeleton'
 import { Dropdown } from './components/ui/dropdown'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -96,7 +97,7 @@ function MaterialRows({ fy, selection, onClose }: { fy: number; selection: Selec
     </div>
     {exporting && <p className="material-status" role="status">Preparing material download…</p>}
     {exportError && <p className="material-status" role="alert">{exportError}</p>}
-    {query.isPending && <p className="material-status" role="status">Loading material details…</p>}
+    {query.isPending && <SectionSkeleton label="Loading material details" />}
     {query.isError && <p className="material-status" role="alert">{query.error.message} <Button onClick={() => query.refetch()}>Retry</Button></p>}
     {data && !data.available && <p className="material-status">Material details will be available after the source workbook is re-imported.</p>}
     {data?.available && data.count === 0 && <p className="material-status">No matching material records.</p>}
@@ -215,7 +216,7 @@ export function Pivot({ fy, months }: { fy: number; months: string[] }) {
           </div>
         </div>
       </div>}
-      {query.isPending && <p className="pivot-note" role="status">Loading breakdown...</p>}
+      {query.isPending && <SectionSkeleton label="Loading breakdown" />}
       {query.isError && <div className="pivot-note" role="alert">{query.error.message} <Button onClick={() => query.refetch()}>Retry</Button></div>}
       {query.data?.count === 0 && <p className="pivot-note">No rows match the current filters.</p>}
     </div>

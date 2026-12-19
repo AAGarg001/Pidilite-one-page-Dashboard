@@ -1,3 +1,4 @@
+import { FootprintSkeleton } from './FootprintSkeleton'
 import { KpiNumber } from './KpiNumber'
 import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, ListFilter, LoaderCircle, X } from 'lucide-react'
 import { exportMaterials } from './materialExport'
@@ -230,9 +231,13 @@ function States({rows,m}:{rows:Row[];m:number}){
 
 const options=(list:string[])=>list.map(value=>({value,label:value}))
 
-export function Footprint(){
-  const query=useQuery({queryKey:['footprint'],queryFn:({signal})=>api<Row[]>('footprint',signal)})
-  if(!query.data?.length) return <main role="status">{query.isPending?'Loading packaging footprint…':'Packaging data unavailable. Check the API and database import.'}</main>
+export function useFootprint(enabled: boolean){
+  return useQuery({queryKey:['footprint'],queryFn:({signal})=>api<Row[]>('footprint',signal),enabled})
+}
+
+export function Footprint({query}:{query:ReturnType<typeof useFootprint>}){
+  if(query.isPending) return <FootprintSkeleton />
+  if(!query.data?.length) return <main role="status">Packaging data unavailable. Check the API and database import.</main>
   return <Report data={query.data}/>
 }
 

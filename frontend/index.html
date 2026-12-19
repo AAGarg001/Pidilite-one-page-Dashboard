@@ -1,2 +1,13 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><meta name="theme-color" content="#f3f6fa"><link rel="icon" type="image/png" href="/src/assets/pidilite-logo.png"><title>Plastic Packaging Procurement Dashboard</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><meta name="theme-color" content="#f3f6fa"><link rel="icon" type="image/png" href="/src/assets/pidilite-logo.png"><title>Plastic Packaging Procurement Dashboard</title>
+<script>
+  if (!location.hash || location.hash === '#dashboard') {
+    const preload = document.createElement('link')
+    preload.rel = 'preload'
+    preload.as = 'fetch'
+    preload.crossOrigin = 'anonymous'
+    preload.href = '/api/footprint'
+    document.head.append(preload)
+  }
+</script>
+</head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>

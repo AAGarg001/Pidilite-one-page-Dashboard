@@ -1,3 +1,4 @@
+import { ProcurementSkeleton, SectionSkeleton } from './FootprintSkeleton'
 import { Upcoming } from './Upcoming'
 import { ExportingDashboard } from './chartReveal'
 import { exportDashboard } from './dashboardExport'
@@ -18,7 +19,7 @@ import { Tabs } from './components/ui/tabs'
 import { Sidebar } from './Sidebar'
 import { Trend, Distribution } from './Visuals'
 import { Pivot } from './Pivot'
-import { Footprint } from './Footprint'
+import { Footprint, useFootprint } from './Footprint'
 import { api, format, fyLabel, monthLabel, type Summary } from './model'
 import './styles.css'
 import './procured-theme.css'
@@ -60,7 +61,9 @@ function App() {
     return () => window.removeEventListener('hashchange', update)
   }, [])
   const procured = hash === '#procured' || hash === '#overview'
+  const isFootprint = !hash || hash === '#dashboard'
   const [introShowing, setIntroShowing] = useState(shouldPlayIntro)
+  const footprint = useFootprint(isFootprint)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('pidilite-sidebar') === 'collapsed')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
@@ -142,7 +145,7 @@ function App() {
         </select></label>}
         <div className="period-range">
           <span className="filter-caption"><CalendarRange aria-hidden="true" />Date Range</span>
-          <strong aria-live="polite" aria-busy={summary.isPending}>{periodLabel || (summary.isPending ? 'Loading…' : 'Unavailable')}</strong>
+          <strong aria-live="polite" aria-busy={summary.isPending}>{summary.isPending ? <SectionSkeleton label="Loading date range" compact /> : periodLabel || "Unavailable"}</strong>
         </div>
         </div>
         <Button className="reset-filters" onClick={resetFilters}><RefreshCw aria-hidden="true" />Reset Filters</Button>
@@ -156,14 +159,14 @@ function App() {
             <p>Once the procurement workbook has been imported, refresh to load the dashboard.</p>
             <Button disabled={years.isFetching} onClick={() => years.refetch()}><RefreshCw />Refresh</Button>
           </section>
-        : !summary.data || !fy ? <section className="panel placeholder" role="status"><p>Loading procurement data…</p></section>
+        : !summary.data || !fy ? <ProcurementSkeleton />
           : <><Composition data={summary.data} />{summary.data.targets?.length ? <Targets rows={summary.data.targets} periodLabel={periodLabel} fullYear={summary.data.months.length === 12 && period === 'fy'} /> : null}
             <Pivot key={params.toString()} fy={fy} months={summary.data.months} />
             <Trend data={summary.data} /><Distribution key={`distribution-${params}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
-    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : !hash || hash === '#dashboard' ? <Footprint /> : <Upcoming route={hash} />}</div>
+    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : isFootprint ? <Footprint query={footprint} /> : <Upcoming route={hash} />}</div>
     <Definitions data={summary.data} dialog={dialog} />
-  </div><Intro onDone={() => setIntroShowing(false)} /></>
+  </div>{introShowing && <Intro onDone={() => setIntroShowing(false)} />}</>
 }
 
 createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><App /></QueryClientProvider>)

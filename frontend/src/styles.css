@@ -158,13 +158,12 @@ h1,h2,h3,.brand{font-family:"Manrope Variable","DM Sans Variable",sans-serif}
 .nav-dashboard svg{animation:dashboard-loop 3.4s ease-in-out infinite;transform-origin:center}
 @keyframes dashboard-loop{0%,58%,100%{transform:scale(1) rotate(0)}68%{transform:scale(1.14) rotate(-7deg)}80%{transform:scale(.99) rotate(3deg)}90%{transform:scale(1.04) rotate(0)}}
 .intro-progress{position:absolute;left:50%;top:calc(50% + min(145px,20vw));width:86px;height:3px;border-radius:5px;background:#8eade366;overflow:hidden;transform:translateX(-50%)}
-.intro-progress::before{content:"";display:block;width:100%;height:100%;background:linear-gradient(90deg,#0b86ae,#2759ad 55%,#e4a915);transform-origin:left;animation:intro-progress 4.32s linear both}
-@keyframes intro-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(max-width:1120px){.composition-card .composition-body{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:460px){.composition-card{padding:11px}.month-cards,.value-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.month-value{font-size:9.5px;padding-inline:4px;gap:3px}.month-value small{font-size:8px}}
 
 .site-intro .intro-logo{width:min(335px,68vw);mix-blend-mode:multiply}.site-intro .intro-logo img{width:100%;mask-image:none}
-.intro-progress{top:calc(50% + min(123px,24vw))}.intro-progress::before{animation-duration:2.55s}
+.intro-progress{top:calc(50% + min(123px,24vw))}
+.intro-progress-fill{display:block;width:100%;height:100%;background:linear-gradient(90deg,#0b86ae,#2759ad 55%,#e4a915);transform-origin:left}
 .nav-dashboard .dashboard-glyph{position:relative;display:block;flex:none;width:18px;height:18px;opacity:1;translate:none}
 .dashboard-glyph i{position:absolute;top:0;left:0;width:7px;height:7px;border-radius:2px;background:var(--tile-color);transform:translate(var(--tile-x),var(--tile-y));animation:tile-orbit 5.6s linear infinite;animation-delay:var(--tile-delay)}
 .dashboard-glyph i:nth-child(1){--tile-color:#e5aa18;--tile-x:0px;--tile-y:0px;--tile-delay:0s}
