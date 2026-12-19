@@ -1,4 +1,4 @@
-# Pidilite | Plastic Procurement Dashboard
+# Pidilite | Packaging Footprint and Procurement
 
 A single-page procurement dashboard for the supplied workbook. The React and Vite app lives in `frontend/`. The Express API and Neon PostgreSQL importer live in `backend/`. Vercel uses `api/` to serve the Express routes.
 
@@ -8,7 +8,7 @@ Use Node.js 24 and npm. Run these commands from the repository root. Set DATABAS
 
 ```powershell
 npm.cmd ci
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
+if (!(Test-Path .env)) { New-Item -ItemType File -Path .env }
 # Configure DATABASE_URL before continuing
 npm.cmd run db:setup
 npm.cmd run import -- 'C:/Users/AniketYadav/Downloads/PIL_Plastic Procurement.V3.xlsx'
@@ -16,7 +16,9 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Open http://127.0.0.1:4173/dashboard#procured. For hot reload, keep the API running on port 4173 and run `npm.cmd run dev` in a second terminal.
+Open http://127.0.0.1:4173/dashboard#dashboard for packaging footprint or http://127.0.0.1:4173/dashboard#procured for procurement. For hot reload, keep the API running on port 4173 and run `npm.cmd run dev` in a second terminal.
+
+For a fresh database, the footprint import also requires Python and openpyxl. Run `node backend/import-footprint.mjs "path/to/workbook.xlsx"` once. This creates the "Footprint Packaging" table from BOM, Calculation and Sales Statewise. It will stop if the table already exists.
 
 The API binds to loopback. This workspace started without an authentication system. A shared deployment requires access controls suitable for internal vendor data. Store the workbook outside the project and keep the database URI on the server.
 
@@ -24,7 +26,9 @@ The API binds to loopback. This workspace started without an authentication syst
 
 GitHub Actions runs lint, TypeScript, the frontend build, and an API module smoke check on pull requests and pushes to `main`. CI uses no Neon credentials or workbook. The connected Vercel project deploys `main` from the repository root and also runs lint and TypeScript as part of its build.
 
-Set DATABASE_URL as a server-side Production secret in Vercel and redeploy. Use a read-only Neon role with USAGE on schema procurement and SELECT on its tables. Run the importer separately with a write role. The first setup needs schema creation privileges.
+Set `DATABASE_URL` as a server-side Production secret in each connected Vercel project and redeploy. Use a read-only Neon role with USAGE on the public and procurement schemas, SELECT on the procurement tables and SELECT on `public."Footprint Packaging"`. Run the importers separately with a write role. The first setup needs schema creation privileges.
+
+Verify that both `/api/years` and `/api/footprint` return HTTP 200 on the production domain. Protect the site and its API before sharing internal data.
 
 The importer creates the schema if needed and publishes one active dataset transactionally. Identical active workbooks are skipped. Earlier datasets remain in procurement."Procured Data" and procurement."Procured Data metadata". Quantities use NUMERIC, with missing values stored as NULL.
 
