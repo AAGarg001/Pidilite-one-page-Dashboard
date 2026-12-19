@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useReducedMotion } from 'motion/react'
-import { ArrowDown, CalendarDays, CalendarRange, Database, FileText, ImageDown, Info, Layers3, PackageOpen, RefreshCw, X } from 'lucide-react'
+import { ArrowDown, CalendarDays, CalendarRange, Database, FileText, ImageDown, Info, Layers3, RefreshCw, X } from 'lucide-react'
 import { Button } from './components/ui/button'
 import { Tabs } from './components/ui/tabs'
 import { Sidebar } from './Sidebar'
@@ -21,6 +21,7 @@ import { Pivot } from './Pivot'
 import { Footprint } from './Footprint'
 import { api, format, fyLabel, monthLabel, type Summary } from './model'
 import './styles.css'
+import './procured-theme.css'
 import { Users } from './Users'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } })
@@ -106,7 +107,7 @@ function App() {
       setExporting(false)
     }
   }
-  return <><div inert={introShowing && !reduced} className={'workspace' + (collapsed ? ' rail-collapsed' : '')}>
+  return <><div inert={introShowing && !reduced} className={'workspace' + (collapsed ? ' rail-collapsed' : '') + (procured ? ' workspace-procured' : '')}>
     <Sidebar active={procured ? "#procured" : hash || "#dashboard"} collapsed={collapsed} toggle={() => { localStorage.setItem('pidilite-sidebar', collapsed ? 'expanded' : 'collapsed'); setCollapsed(!collapsed) }} />
     <div className="workspace-main">{procured ? <><header className="topbar"><div className="topbar-inner">
       <span className="workspace-label">Plastic Packaging <span>/</span> Procured</span>
@@ -120,12 +121,7 @@ function App() {
     </div></header>
     <ExportingDashboard.Provider value={exporting}><main id="dashboard-report" ref={report}>
       <div className="dashboard-hero">
-        <div className="dashboard-heading">
-          <span className="dashboard-heading-icon"><PackageOpen aria-hidden="true" /></span>
-          <div className="dashboard-heading-copy">
-            <h1 className="dashboard-title">Plastic Packaging Procurement <span>Dashboard</span></h1>
-          </div>
-        </div>
+        <h1 className="dashboard-title">Plastic Packaging Procurement Dashboard</h1>
       {fy && <section id="overview" className="panel period-filters" aria-label="Dashboard period filters">
         <label className="period-year"><span className="filter-caption"><CalendarDays aria-hidden="true" />Financial Year</span><select aria-label="Financial year" value={fy} onChange={event => setSelectedYear(Number(event.target.value))}>
           {years.data?.map(year => <option key={year} value={year}>{fyLabel(year)}</option>)}

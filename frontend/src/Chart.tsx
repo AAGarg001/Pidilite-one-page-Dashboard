@@ -43,7 +43,7 @@ export function Chart({ option, name, height, onSelect, revealAt }: { revealAt?:
       lastReplay.current = replay
     }
     chart.current?.setOption({
-      textStyle: { fontFamily: 'system-ui, sans-serif', color: '#516178' },
+      textStyle: { fontFamily: 'Inter Variable, Inter, Arial, sans-serif', color: '#516178' },
       animation: animate, animationDuration: 850, animationDurationUpdate: 480,
       ...option,
     }, { replaceMerge: ['series', 'xAxis', 'yAxis', 'grid', 'visualMap'] })

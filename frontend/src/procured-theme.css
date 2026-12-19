@@ -1,0 +1,71 @@
+.workspace-procured {
+  --border: var(--border-color);
+  --muted: var(--text-secondary);
+  --plastic: var(--brand-primary);
+  --recycled: var(--map-level-4);
+  background: var(--background);
+  color: var(--text-dark);
+  font: 400 var(--fp-body)/1.45 var(--fp-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-procured :is(h1,h2,h3,.panel-header p,.report-period,.kpi-number,.donut-total,.breakdown-totals) {
+  font-family: var(--fp-font);
+}
+
+.workspace-procured :is(h2,h3,.workspace-label,.kpi-number,.donut-total) {
+  color: var(--brand-primary);
+}
+
+.workspace-procured .dashboard-hero {
+  --filter-accent: var(--brand-primary);
+  background: transparent;
+  padding: 0;
+}
+
+.workspace-procured .dashboard-title {
+  padding: clamp(14px,2.2cqw,38px) 34% clamp(16px,1.6cqw,28px) 8px;
+  background: url('./assets/packaging-header.svg') right bottom / 32% auto no-repeat;
+  color: var(--brand-primary);
+  font: 800 clamp(30px,2.65cqw,46px)/1.1 var(--fp-font);
+  letter-spacing: -.055em;
+}
+
+.workspace-procured :is(.panel,.kpi-card) {
+  border-color: var(--border-color);
+  box-shadow: var(--shadow-card);
+}
+
+.workspace-procured .period-filters { background: var(--surface); }
+.workspace-procured .period-filters .filter-caption svg {
+  background: var(--surface-blue);
+  color: var(--brand-primary);
+}
+
+.workspace-procured .period-filters .reset-filters {
+  background: var(--brand-yellow);
+  color: var(--brand-primary);
+  box-shadow: none;
+}
+
+.workspace-procured .period-filters .reset-filters:hover:not(:disabled) {
+  background: var(--yellow-hover);
+  color: var(--brand-primary);
+}
+
+.workspace-procured .kpi-group { --tint: var(--surface-blue); }
+.workspace-procured .kpi-group.recycled { --tint: var(--surface-yellow); }
+@container (max-width: 760px) {
+  .workspace-procured .dashboard-title {
+    background-size: 54% auto;
+    padding: 10px 8px 11cqw;
+    font-size: clamp(20px,4.2cqw,30px);
+  }
+}
+
+@container (max-width: 480px) {
+  .workspace-procured .dashboard-title {
+    background-size: 70% auto;
+    padding-bottom: 14cqw;
+  }
+}

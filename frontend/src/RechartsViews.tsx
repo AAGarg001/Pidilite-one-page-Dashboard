@@ -18,7 +18,7 @@ export function MonthlyChart({ months, values, measures, name, kind = 'bars', he
       recycled: pair.recycled == null ? null : Number(pair.recycled) }
   })
   const featuredLine = featured && kind === 'line'
-  const lineColors = featuredLine ? { plastic: '#5279ef', recycled: '#00677e' } : colors
+  const lineColors = colors
   const Container = kind === 'bars' ? BarChart : LineChart
   return <div role={onBarSelect ? "group" : "img"} aria-label={name} className={featuredLine ? "monthly-chart featured-line" : "monthly-chart"} ref={chart} style={{ height }}>
     {ready && <ResponsiveContainer width="100%" height="100%" debounce={30}>
@@ -55,7 +55,7 @@ export function MonthlyChart({ months, values, measures, name, kind = 'bars', he
 function CompositionMetric({ data, metric }: { data: Summary; metric: Metric }) {
   const chart = useRef<HTMLDivElement>(null)
   const { ready, animate } = useChartReveal(chart)
-  const palette = metric === 'plastic' ? ['#4264df', '#dd7752', '#21a695', '#8463bd'] : ['#127d68', '#de8e39', '#5076d5', '#ad65a3']
+  const palette = metric === 'plastic' ? ['#02438F', '#4BA8D8', '#FFD701', '#087BC1'] : ['#087BC1', '#FFD701', '#02438F', '#AED8F2']
   const parts = data.categories.map((row, i) => ({ name: row.name, pair: row.total, value: Number(row.total[metric]), color: palette[i] }))
   const total = Number(data.total[metric])
   const renderPie = total > 0 && parts.every(part => part.value >= 0)

@@ -23,7 +23,7 @@ export type Summary = Series & {
 }
 export const metrics: Metric[] = ['plastic', 'recycled']
 export const label = { plastic: 'Plastic', recycled: 'Recycled', both: 'Both' }
-export const colors = { plastic: '#275cc5', recycled: '#087f76' }
+export const colors = { plastic: '#02438F', recycled: '#4BA8D8' }
 export const selectedMetrics = (view: View) => view === 'both' ? metrics : [view]
 export const fyLabel = (fy: number) => `FY ${fy}–${String(fy + 1).slice(-2)}`
 export const monthLabel = (month: string, year = true) =>

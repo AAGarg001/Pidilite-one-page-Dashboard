@@ -1,13 +1,13 @@
-import { Award, Leaf, Recycle, Target } from 'lucide-react'
-import { Area, Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Award, PackageCheck, Recycle, Target } from 'lucide-react'
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { format, monthLabel, type TargetMonth } from './model'
 
 const attainment = (achieved: number, target: number) => target > 0 ? 100 * achieved / target : null
 const percent = (value: number | null) => value == null ? '—' : format(value) + '%'
 const metrics = [
-  { key: 'target', title: 'target', legend: 'Target (MT)', icon: Target, color: '#1566d6' },
-  { key: 'achieved', title: 'achieved', legend: 'Achieved (MT)', icon: Leaf, color: '#008e6a' },
-  { key: 'rate', title: 'attainment', legend: 'Attainment Rate (%)', icon: Award, color: '#159c41' },
+  { key: 'target', title: 'target', legend: 'Target (MT)', icon: Target, color: '#02438F' },
+  { key: 'achieved', title: 'achieved', legend: 'Achieved (MT)', icon: PackageCheck, color: '#087BC1' },
+  { key: 'rate', title: 'attainment', legend: 'Attainment Rate (%)', icon: Award, color: '#A36E00' },
 ] as const
 
 export function Targets({ rows, periodLabel, fullYear }: { rows: TargetMonth[]; periodLabel: string; fullYear: boolean }) {
@@ -22,18 +22,10 @@ export function Targets({ rows, periodLabel, fullYear }: { rows: TargetMonth[]; 
       <div><h2 id="pcr-targets">PCR Target vs Achieved</h2><p>{periodLabel} · Monthly PCR consumption (MT)</p></div>
     </div>
     <div className="target-summary">
-      {metrics.map(({ key, title, icon: Icon, color }) => <div className={`target-kpi target-${key}`} key={key}>
-        <span className="target-kpi-icon"><Icon aria-hidden="true" /></span>
-        <dl className="target-kpi-copy"><dt>{fullYear ? 'FY' : 'Period'} {title}</dt><dd>{totals[key]}</dd></dl>
-        {chart.length > 1 && <div className="target-sparkline" aria-hidden="true">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chart} accessibilityLayer={false} margin={{ top: 5, right: 3, bottom: 5, left: 3 }}>
-              <YAxis hide domain={['dataMin', 'dataMax']} />
-              <Line dataKey={key} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>}
-      </div>)}
+      {metrics.map(({ key, title, icon: Icon }) => <dl className={`target-kpi target-${key}`} key={key}>
+        <dt><span className="target-kpi-icon"><Icon aria-hidden="true" /></span>{fullYear ? 'FY' : 'Period'} {title}</dt>
+        <dd>{totals[key]}</dd>
+      </dl>)}
     </div>
     <div className="target-plot">
     <div className="target-chart-scroll" role="region" aria-label="Monthly PCR targets and consumption" tabIndex={0}>
@@ -41,9 +33,9 @@ export function Targets({ rows, periodLabel, fullYear }: { rows: TargetMonth[]; 
         <ResponsiveContainer width="100%" height="100%" debounce={30}>
           <ComposedChart data={chart} margin={{ top: 18, right: 5, bottom: 6, left: 8 }} barGap={3}>
             <defs>
-              <linearGradient id="pcr-target-bar" x2="0" y2="1"><stop stopColor="#2479e6" /><stop offset="1" stopColor="#10489a" /></linearGradient>
-              <linearGradient id="pcr-achieved-bar" x2="0" y2="1"><stop stopColor="#0fb389" /><stop offset="1" stopColor="#05775a" /></linearGradient>
-              <linearGradient id="pcr-rate-fill" x2="0" y2="1"><stop stopColor="#52d782" stopOpacity={0.22} /><stop offset="1" stopColor="#52d782" stopOpacity={0} /></linearGradient>
+              <linearGradient id="pcr-target-bar" x2="0" y2="1"><stop stopColor="#087BC1" /><stop offset="1" stopColor="#02438F" /></linearGradient>
+              <linearGradient id="pcr-achieved-bar" x2="0" y2="1"><stop stopColor="#4BA8D8" /><stop offset="1" stopColor="#087BC1" /></linearGradient>
+              <linearGradient id="pcr-rate-fill" x2="0" y2="1"><stop stopColor="#FFD701" stopOpacity={0.22} /><stop offset="1" stopColor="#FFD701" stopOpacity={0} /></linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="#dce5ef" strokeDasharray="4 4" />
             <XAxis dataKey="month" tickFormatter={month => monthLabel(month, false)} tick={{ fontSize: 12, fill: '#4b596e' }} axisLine={{ stroke: '#b8c6d8' }} tickLine={false} tickMargin={9} />
@@ -52,7 +44,7 @@ export function Targets({ rows, periodLabel, fullYear }: { rows: TargetMonth[]; 
             <YAxis yAxisId="rate" orientation="right" domain={[0, rateMax]} ticks={Array.from({ length: rateMax / 20 + 1 }, (_, i) => i * 20)}
               tickFormatter={value => value + '%'} tick={{ fontSize: 12, fill: '#4b596e' }} width={72} axisLine={false} tickLine={false}
               label={{ value: 'Attainment Rate', angle: 90, position: 'insideRight', offset: 9, fill: '#4b596e' }} />
-            <ReferenceLine yAxisId="rate" y={100} stroke="#159c41" strokeOpacity={0.35} strokeDasharray="5 4" />
+            <ReferenceLine yAxisId="rate" y={100} stroke="#A36E00" strokeOpacity={0.35} strokeDasharray="5 4" />
             <Tooltip cursor={{ fill: '#e8eff8', opacity: 0.45 }} content={({ active, payload }) => {
               const month = payload?.[0]?.payload as (typeof chart)[number] | undefined
               if (!active || !month) return null
