@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { init, use, type EChartsCoreOption } from 'echarts/core'
-import { BarChart, HeatmapChart, LineChart } from 'echarts/charts'
+import { BarChart, HeatmapChart, LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, VisualMapComponent, MarkPointComponent, AriaComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { useChartReveal } from './chartReveal'
 
-use([BarChart, HeatmapChart, LineChart, GridComponent, TooltipComponent, VisualMapComponent, MarkPointComponent, AriaComponent, CanvasRenderer])
+use([BarChart, HeatmapChart, LineChart, PieChart, GridComponent, TooltipComponent, VisualMapComponent, MarkPointComponent, AriaComponent, CanvasRenderer])
 export type ChartOption = EChartsCoreOption
-export function Chart({ option, name, height, onSelect, revealAt }: { revealAt?: number; option: ChartOption; name: string; height: number; onSelect?: (index: number) => void }) {
+export function Chart({ option, name, height, onSelect, selectSeries = 'series.bar', revealAt }: {
+  revealAt?: number; option: ChartOption; name: string; height: number | '100%'; onSelect?: (index: number) => void
+  selectSeries?: 'series' | 'series.bar' | 'series.pie'
+}) {
   const element = useRef<HTMLDivElement>(null)
   const chart = useRef<ReturnType<typeof init> | null>(null)
   const { ready, animate } = useChartReveal(element, revealAt)
@@ -52,8 +55,8 @@ export function Chart({ option, name, height, onSelect, revealAt }: { revealAt?:
     const instance = chart.current
     if (!instance || !onSelect) return
     const select = ({ dataIndex }: { dataIndex: number }) => onSelect(dataIndex)
-    instance.on('click', 'series.bar', select)
+    instance.on('click', selectSeries, select)
     return () => { instance.off('click', select) }
-  }, [onSelect, ready])
+  }, [onSelect, ready, selectSeries])
   return <div ref={element} role="img" aria-label={name} style={{ width: '100%', height, overflow: 'hidden' }} />
 }

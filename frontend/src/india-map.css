@@ -8,7 +8,6 @@
 /* The plot and connector share the same percentage coordinate system. */
 .im-plot .im-link{position:absolute;inset:0;pointer-events:none;z-index:1;filter:drop-shadow(0 1px 1px #59450055)}
 .im-link path{fill:none;stroke:var(--brand-yellow);stroke-width:.82;stroke-linecap:round}
-.im-link-bottom{display:none}
 .im-dot[data-active=true]{z-index:2}
 .im-pop,.im-guide{position:absolute;right:100%;top:50%;transform:translateY(-50%);width:182px;pointer-events:none;z-index:3}
 .im-guide{display:flex;align-items:center;gap:8px;color:var(--text-primary);font-size:12px;padding:14px}
@@ -24,6 +23,11 @@
 .im-pop>div{background:var(--primary-hover);color:white;padding:12px 14px;border-radius:14px;box-shadow:0 10px 27px #10284738;display:grid;gap:2px;font-size:14px}
 .im-pop strong{font-size:22px;letter-spacing:-.03em}
 .fp .im-pop small{color:var(--surface-blue)}
+.im-pop-materials{margin:6px 0 0;font-size:12px}
+.im-pop-materials>div{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:start;gap:6px;padding:5px 0;border-top:1px solid #ffffff40}
+.im-pop-materials>div:last-child{padding-bottom:0}
+.im-pop-materials dt small{display:block;font-size:10px}
+.im-pop-materials dd{margin:0;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .im-badge,.im-side .fp-head button { display:flex;align-items:center;gap:6px }
 .im-badge svg { width:16px;height:16px }
 .im-metrics,.im-layout { display:grid;gap:16px }
@@ -76,15 +80,21 @@
   .im-legend{position:static;display:flex;flex-wrap:wrap;justify-content:center;padding:8px;font-size:11px}
 }
 @container(max-width:559px){
-  .im-plot{margin:auto;margin-bottom:136px}
+  .im-plot{margin:auto auto 20px}
   .im-link-side{display:none}
-  .im-link-bottom{display:block}
-  .im-pop,.im-guide{width:min(260px,98%);top:100%;right:50%;transform:translateX(50%)}
-  .im-pop:after{top:0;right:50%}
-  .im-guide{padding-top:36px;justify-content:center}
+  .im-pop,.im-guide{width:min(225px,100%);top:auto;bottom:3px;right:0;transform:none}
+  .im-pop:after{display:none}
+  .im-guide{display:none}
   .im-pop>div{padding:10px 14px;gap:0}
 }
 @container(max-width:1000px){.im-layout{grid-template-columns:1fr}.im-metrics{grid-template-columns:1fr 1fr}}
+@container(min-width:1001px){
+  .im-side,.im-side .im-table{display:flex;flex-direction:column}
+  .im-side .im-table{flex:1}
+  .im-side .im-list{flex:1 1 0;min-height:0;max-height:none}
+  .im-side .im-list[data-fill=true]{display:flex;flex-direction:column}
+  .im-side .im-list[data-fill=true] button{flex:1 0 auto}
+}
 @container(max-width:550px){
 .fp .im-section{padding:8px}.im-metrics{gap:6px}.im-metrics>div{padding:8px;gap:6px}.im-metrics svg{display:none}
 .im-metrics strong{font-size:14px}.im-metrics small{font-size:11px}

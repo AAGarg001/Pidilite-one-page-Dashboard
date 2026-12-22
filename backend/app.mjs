@@ -144,9 +144,217 @@ app.get('/api/footprint', async (_req, res) => {
   res.json(rows)
 })
 
+app.get('/api/consumption', async (req, res) => {
+  const filters = z.object({
+    fy: z.string().trim().max(32).default(''),
+    division: z.string().trim().max(120).default(''),
+    state: z.string().trim().max(120).default(''),
+    search: z.string().trim().toLowerCase().max(160).default(''),
+    itemDivision: z.string().max(120).optional(),
+    itemCategory: z.string().max(120).default(''),
+  }).parse(req.query)
+  const { rows } = await db().query(`
+    WITH bom_source AS MATERIALIZED (
+      SELECT nullif(trim(cells->>'A'), '') fg, trim(cells->>'B') description,
+        coalesce(nullif(trim(cells->>'T'), ''), 'Unspecified') format,
+        coalesce(nullif(trim(cells->>'U'), ''), 'Unspecified FY') fy,
+        coalesce(nullif(trim(cells->>'N'), ''), 'Unspecified') category,
+        CASE WHEN trim(cells->>'N')='I' THEN coalesce(nullif(trim(cells->>'M'), ''), 'Unspecified') END subcategory,
+        coalesce(nullif(trim(cells->>'Q'), ''), 'Unspecified') moc,
+        coalesce(nullif(trim(cells->>'V'), ''), 'Unassigned division') division,
+        CASE trim(cells->>'N')
+          WHEN 'I' THEN CASE regexp_replace(cells->>'M', '[[:space:]]', '', 'g')
+            WHEN 'I<0.9' THEN 1 WHEN 'I0.9-4.9' THEN 2 WHEN 'I>4.9' THEN 3 END
+          WHEN 'II' THEN 4 WHEN 'III' THEN 5 END band,
+        (cells->>'R')::numeric fp
+      FROM "Footprint Packaging"
+      WHERE sheet='BOM' AND row_no>3 AND jsonb_typeof(cells->'R')='number'
+    ), report_year AS (
+      SELECT coalesce(nullif($1, ''), max(fy)) fy, count(DISTINCT fy)=1 state_year_known FROM bom_source
+    ), annual AS MATERIALIZED (
+      SELECT b.*, ($2='' OR b.division=$2) division_matches,
+        ($4='' OR strpos(lower(concat_ws(' ', b.fg, b.description, b.division, b.format, b.moc,
+          'Cat ' || b.category, 'Category ' || b.category, b.subcategory)), $4)>0) search_matches
+      FROM bom_source b JOIN report_year y ON b.fy=y.fy
+    ), state_source AS MATERIALIZED (
+      SELECT nullif(trim(cells->>'A'), '') fg,
+        coalesce(nullif(trim(cells->>'C'), ''), 'Unspecified') name,
+        (cells->>'O')::numeric fp,
+        ARRAY(SELECT CASE WHEN jsonb_typeof(cells->part)='number' THEN (cells->>part)::numeric ELSE 0 END
+          FROM unnest(ARRAY['J','K','L','M','N']) part) parts
+      FROM "Footprint Packaging"
+      WHERE sheet='Sales Statewise' AND row_no>2 AND jsonb_typeof(cells->'O')='number'
+    ), regional AS MATERIALIZED (
+      SELECT fg, name, sum(fp) fp, ARRAY[sum(parts[1]),sum(parts[2]),sum(parts[3]),sum(parts[4]),sum(parts[5])] parts,
+        ($3='' OR name=$3) state_matches,
+        ($4<>'' AND strpos(lower(name), $4)>0) search_matches
+      FROM state_source WHERE (SELECT state_year_known FROM report_year) AND EXISTS (SELECT 1 FROM annual)
+      GROUP BY fg, name
+    ), geography AS (
+      SELECT fg, band,
+        sum(value) FILTER (WHERE state_matches)/nullif(sum(value),0) state_share,
+        sum(value) FILTER (WHERE state_matches AND search_matches)/nullif(sum(value),0) search_share
+      FROM regional CROSS JOIN LATERAL unnest(parts) WITH ORDINALITY AS p(value,band)
+      WHERE $3<>'' OR $4<>''
+      GROUP BY fg, band
+    ), bom AS MATERIALIZED (
+      SELECT b.fg,b.description,b.category,b.subcategory,b.format,b.moc,b.division,b.fp * weight.share fp
+      FROM annual b LEFT JOIN geography g USING (fg,band)
+      CROSS JOIN LATERAL (SELECT CASE WHEN b.search_matches AND $3='' THEN 1
+        WHEN b.search_matches THEN coalesce(g.state_share,0)
+        ELSE coalesce(g.search_share,0) END share) weight
+      WHERE b.division_matches AND weight.share<>0
+    ), bom_weights AS (
+      SELECT fg,band, sum(fp) total, sum(fp) FILTER (WHERE division_matches) division_fp,
+        sum(fp) FILTER (WHERE division_matches AND search_matches) selected_fp
+      FROM annual GROUP BY fg,band
+    ), allocated_states AS (
+      SELECT r.name, r.fp,
+        sum(p.value) original,
+        array_agg(p.value * CASE WHEN r.search_matches THEN coalesce(w.division_fp/nullif(w.total,0),0)
+          ELSE coalesce(w.selected_fp/nullif(w.total,0),0) END ORDER BY p.band) parts
+      FROM regional r CROSS JOIN LATERAL unnest(r.parts) WITH ORDINALITY AS p(value,band)
+      LEFT JOIN bom_weights w ON w.fg=r.fg AND w.band=p.band
+      WHERE r.state_matches AND ($2<>'' OR ($4<>'' AND NOT r.search_matches))
+      GROUP BY r.fg,r.name,r.fp,r.search_matches
+    ), breakdowns AS (
+      SELECT 'categories' section, category name, NULL category, sum(fp) fp FROM bom GROUP BY bom.category
+      UNION ALL
+      SELECT 'subcategories', subcategory, NULL, sum(fp) FROM bom WHERE category='I' GROUP BY subcategory
+      UNION ALL
+      SELECT 'materials', moc, category, sum(fp) FROM bom GROUP BY moc, category
+      UNION ALL
+      SELECT 'divisions', division, NULL, sum(fp) FROM bom GROUP BY division
+    ), details AS (
+      SELECT category, subcategory, format, moc, division, sum(fp)::float8 fp
+      FROM bom GROUP BY category, subcategory, format, moc, division
+    ), items AS (
+      SELECT fg, description, category, moc, sum(fp)::float8 fp FROM bom
+      WHERE division=$5 AND ($6='' OR category=$6)
+      GROUP BY fg, description, category, moc
+    ), state_lines AS (
+      SELECT name,fp,parts FROM regional WHERE state_matches AND $2='' AND ($4='' OR search_matches)
+      UNION ALL
+      SELECT name,fp * selected/nullif(original,0),parts
+      FROM allocated_states CROSS JOIN LATERAL (SELECT sum(val) selected FROM unnest(parts) val) x
+      WHERE selected<>0
+    ), states AS (
+      SELECT name, sum(fp)::float8 AS fp, sum(parts[1])::float8 AS small,
+        sum(parts[2])::float8 AS medium, sum(parts[3])::float8 AS large,
+        sum(parts[4])::float8 AS second, sum(parts[5])::float8 AS third
+      FROM state_lines GROUP BY name
+    )
+    SELECT
+      (SELECT fy FROM report_year) fy,
+      (SELECT state_year_known FROM report_year) "stateYearKnown",
+      ARRAY(SELECT DISTINCT fy FROM bom_source ORDER BY fy DESC) years,
+      ARRAY(SELECT DISTINCT division FROM bom_source ORDER BY division) codes,
+      ARRAY(SELECT DISTINCT name FROM state_source ORDER BY name) "stateOptions",
+      (SELECT coalesce(sum(fp),0)::float8 FROM bom) total,
+      (SELECT coalesce(jsonb_agg(to_jsonb(b) - 'section' ORDER BY fp DESC, name), '[]'::jsonb)
+        FROM breakdowns b WHERE section='categories') categories,
+      (SELECT coalesce(jsonb_agg(to_jsonb(b) - 'section' ORDER BY fp DESC, name), '[]'::jsonb)
+        FROM breakdowns b WHERE section='subcategories') subcategories,
+      (SELECT coalesce(jsonb_agg(to_jsonb(b) - 'section' ORDER BY fp DESC, name), '[]'::jsonb)
+        FROM breakdowns b WHERE section='materials') materials,
+      (SELECT coalesce(jsonb_agg(to_jsonb(b) - 'section' ORDER BY fp DESC, name), '[]'::jsonb)
+        FROM breakdowns b WHERE section='divisions') divisions,
+      (SELECT coalesce(jsonb_agg(d ORDER BY category, subcategory, format, moc, division), '[]'::jsonb)
+        FROM details d) details,
+      (SELECT coalesce(jsonb_agg(i ORDER BY fp DESC, fg, description, category, moc), '[]'::jsonb) FROM items i) items,
+      (SELECT coalesce(jsonb_agg(s ORDER BY fp DESC, name), '[]'::jsonb) FROM states s) states
+  `, [filters.fy, filters.division, filters.state, filters.search, filters.itemDivision ?? null, filters.itemCategory])
+  res.json(rows[0])
+})
+
 app.get('/api/years', async (req, res) => {
   const { rows } = await db().query(`SELECT metadata->'years' AS years FROM procurement."Procured Data metadata" WHERE active`)
   res.json(rows[0]?.years ?? [])
+})
+
+app.get('/api/packaging-calculation', async (_req, res) => {
+  const { rows } = await db().query(`SELECT sheet, row_no, cells FROM "Footprint Packaging"
+    WHERE sheet IN ('Calculation', 'Calculation FY 2025-26') AND row_no BETWEEN 3 AND 14 ORDER BY row_no`)
+  const revised = rows.some(row => row.sheet === 'Calculation FY 2025-26')
+  const cells = new Map(rows.filter(row => row.sheet === (revised ? 'Calculation FY 2025-26' : 'Calculation'))
+    .map(row => [row.row_no, row.cells]))
+  if (revised) {
+    const headers = cells.get(11) ?? {}
+    const misColumns = ['M', 'P', 'R']
+    return res.json({
+      year: headers.E ?? null,
+      totalFeesLacs: cells.get(7)?.I ?? null,
+      categories: categories.map((name, index) => ({
+        name,
+        rates: Object.fromEntries(['E', 'F', 'G', 'H'].filter(column => headers[column]).map(column => [
+          headers[column], cells.get(12 + index)?.[column] ?? null,
+        ])),
+        epr: cells.get(4 + index)?.N ?? null,
+        ecPerMt: cells.get(4 + index)?.F ?? null,
+        feesLacs: cells.get(4 + index)?.I ?? null,
+        urep: cells.get(12 + index)?.P ?? null,
+      })),
+      mis: {
+        headers: misColumns.map(column => column === 'M' ? headers[column] + ' (%)' : headers[column]),
+        rows: categories.map((name, index) => ({
+          name,
+          consumption: cells.get(12 + index)?.L ?? null,
+          values: misColumns.map(column => cells.get(12 + index)?.[column] ?? null),
+        })),
+      },
+    })
+  }
+  const headers = cells.get(11) ?? {}
+  res.json({
+    year: headers.K ?? null,
+    totalFeesLacs: cells.get(7)?.M ?? null,
+    categories: categories.map((name, index) => ({
+      name,
+      rates: Object.fromEntries(['K', 'L', 'M', 'N'].filter(column => headers[column]).map(column => [
+        headers[column], cells.get(12 + index)?.[column] ?? null,
+      ])),
+      epr: cells.get(4 + index)?.T ?? null,
+      ecPerMt: cells.get(4 + index)?.L ?? null,
+      feesLacs: cells.get(4 + index)?.M ?? null,
+      urep: null, // The imported sheet has a UReP Validation label but no results.
+    })),
+  })
+})
+
+app.get('/api/packaging-procured', async (req, res) => {
+  const { fy, from, to, search, vendor, category } = z.object({
+    ...periodFields, search: z.string().trim().toLowerCase().max(160).default(''),
+    vendor: vendorFilter, category: categoryFilter,
+  }).refine(value => periodMonths(value).length > 0).parse(req.query)
+  const record = await dataset()
+  const months = periodMonths({ fy, from, to })
+  const values = [record.id, fy, months, search, vendor ?? null, category ?? null]
+  const scope = `WITH grn AS (
+    SELECT vendor, code, material, plastic, recycled,
+      CASE category WHEN 'Category I' THEN 'Category I' WHEN 'Category II' THEN 'Category II'
+        WHEN 'Category III' THEN 'Category III' ELSE 'Other / uncategorized' END category
+    FROM procurement."Procured Data"
+    WHERE dataset_id=$1 AND fy=$2 AND month=ANY($3) AND ($5::text IS NULL OR vendor=$5)
+  ), selected AS (
+    SELECT * FROM grn WHERE ($6::text IS NULL OR category=$6) AND ($4='' OR
+      strpos(lower(concat_ws(' ', vendor, code, category, material->>'materialCode',
+        material->>'materialDescription', material->>'plant', material->>'grNumber')), $4)>0)
+  )`
+  if (vendor !== undefined) {
+    const { rows } = await db().query(`${scope}
+      SELECT category, code, material->>'materialCode' AS "materialCode",
+        material->>'materialDescription' AS description, material->>'plant' AS plant,
+        sum(plastic)::float8 AS plastic, sum(recycled)::float8 AS recycled
+      FROM selected GROUP BY 1,2,3,4,5
+      ORDER BY sum(plastic) DESC NULLS LAST, 1,2,3,4,5`, values)
+    return res.json(rows)
+  }
+  const { rows } = await db().query(`${scope}
+    SELECT vendor, category, sum(plastic)::text AS plastic, sum(recycled)::text AS recycled
+    FROM selected GROUP BY vendor, category ORDER BY category, vendor`, values)
+  res.json({ total: sum(rows), categories: categories.concat('Other / uncategorized').map(name => ({
+    name, total: sum(rows.filter(row => row.category === name)),
+  })), vendors: rows })
 })
 app.get('/api/summary', async (req, res) => {
   const options = z.object({ ...periodFields, ytd: z.literal('1').optional() })

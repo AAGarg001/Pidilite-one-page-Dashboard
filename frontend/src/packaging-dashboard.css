@@ -1,0 +1,36 @@
+﻿.packaging-dashboard .packaging-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.packaging-dashboard .packaging-metrics .fp-metric { cursor: default; padding: 11px 14px; gap: 5px; grid-column: auto; }
+.packaging-dashboard .packaging-metrics .fp-metric strong { font-size: clamp(17px, 2cqw, 23px); letter-spacing: -.025em; }
+.packaging-dashboard .packaging-metrics .fp-metric b { align-items: center; font-size: 13px; gap: 7px; }
+.packaging-dashboard .packaging-metrics .fp-metric svg { width: 27px; height: 27px; padding: 5px; }
+.packaging-dashboard .packaging-metrics .fp-metric:hover:not(.total) { background: var(--surface-card, white); }
+.packaging-dashboard .packaging-metrics .fp-metric.total:hover { background: var(--brand-primary); }
+.packaging-mis-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 42px; }
+.packaging-dashboard .packaging-tabs {
+  width: max-content; flex-wrap: wrap; gap: 2px; background: var(--surface-blue); padding: 3px; border-radius: 12px;
+}
+.packaging-tabs button { padding: 7px 12px; font-size: .875rem; white-space: nowrap; }
+.packaging-tabs .packaging-tab-active { background: var(--brand-primary); border-radius: 9px; }
+.packaging-tabs button[data-state="on"] span { color: white; font-weight: 700; }
+.packaging-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.packaging-columns > div { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.packaging-columns h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.packaging-columns .packaging-mis { min-width: 0; max-width: 100%; }
+.packaging-mis th[scope="col"] { white-space: normal; }
+.packaging-chart-panel {
+  border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  padding: clamp(12px, 1.25cqw, 20px); background: var(--surface);
+}
+.packaging-chart-panel > [role="img"] { margin-top: auto; }
+.packaging-chart-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.packaging-chart-panel .packaging-chart-legend { margin: 0; }
+.packaging-chart-legend .packaging-solid { background: #516178; }
+.packaging-chart-legend .packaging-striped { background: repeating-linear-gradient(135deg, #516178 0 2px, #e5edf5 2px 4px); }
+.packaging-note { color: var(--text-muted, #516178); font-size: .875rem; margin: 4px 0; }
+.packaging-note button { text-decoration: underline; margin-inline-start: 6px; }
+@media (max-width: 900px) {
+  .packaging-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 550px) {
+  .packaging-dashboard .packaging-metrics { grid-template-columns: minmax(0, 1fr); }
+}

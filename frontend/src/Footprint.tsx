@@ -1,21 +1,21 @@
 import { FootprintSkeleton } from './FootprintSkeleton'
 import { KpiNumber } from './KpiNumber'
-import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, ListFilter, LoaderCircle, X } from 'lucide-react'
-import { exportMaterials } from './materialExport'
+import { EprSummary, useEprFees, type CalculationFees } from './EprFees'
 
 import './footprint-theme.css'
 import { Dropdown } from './components/ui/dropdown'
-import { ChartColumnIncreasing, Map as MapIcon, Recycle, Boxes, Box, Layers, Hexagon } from 'lucide-react'
+import { Map as MapIcon, Recycle, Boxes, Box, Layers, Hexagon } from 'lucide-react'
 
 import { IndiaMap } from './IndiaMap'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, Waypoints, MapPin, Funnel, Search, RefreshCw, List } from 'lucide-react'
 import { Chart } from './Chart'
+import { FootprintBars, FootprintDonut, tooltipCard } from './ConsumptionCharts'
+import './dashboard-layout.css'
 import { api } from './model'
 import './footprint.css'
 import './footprint-header.css'
-import './composition-details.css'
 
 type Dimension = 'category' | 'format' | 'moc'
 type Row = Record<Dimension | 'division' | 'state' | 'fy', string> & { fp:number; sales:number }
@@ -29,7 +29,6 @@ const kpis = [
 ]
 const materials = ['Plastic','Paper Metal Glass','Non-Ferrous']
 const splits = [[], [['Paper',9600],['Metal',4000],['Glass',2400]], [['Copper',2200],['Zinc',1100],['Aluminum',2200]]] as [string,number][][]
-const dimensions = {category:'Category',format:'Packaging formats',moc:'MOC'}
 const number = (v:number) => v.toLocaleString('en-US',{maximumFractionDigits:3})
 const sum = (rows:{fp:number}[]) => rows.reduce((n,r)=>n+r.fp,0)
 const totals = splits.map(list=>list.reduce((n,item)=>n+item[1],0))
@@ -47,186 +46,149 @@ function group(rows:Row[], key:Dimension|'division'|'state'){
 }
 
 function Panel({title,children,material,heading,composition=false,regional=false}:{composition?:boolean;heading?:ReactNode;regional?:boolean;material:number;title:string;children:(m:number)=>ReactNode}){
-  const [local,set] = useState(0)
-  const m=material<0?local:material
-  const icons=[composition?Recycle:Box,Layers,Hexagon]
+  const [m,set] = useState(composition ? Math.max(0, material) : material)
+  const icons=[Boxes,composition?Recycle:Box,Layers,Hexagon]
   return <section data-material={m} className={regional?'fp-card im-section':composition?'fp-card pc':'fp-card'}>
-    <div className="fp-head"><h2>{heading}{regional&&<MapIcon/>}{title}</h2>{material>=0?<b className="fp-selected">{materials[m]}</b>:<div className="fp-switch">
-      {materials.map((label,i)=>{const Icon=icons[i];return <button key={label} aria-pressed={m===i} onClick={()=>set(i)}>{(regional||composition)&&<Icon/>}{label}</button>})}
-    </div>}</div>
+    <div className="fp-head"><h2>{heading}{regional&&<MapIcon/>}{title}</h2><div className="fp-switch" role="group" aria-label={`${title} material`}>
+      {['All',...materials].map((label,i)=>{if(composition && i===0) return null; const Icon=icons[i];return <button key={label} type="button" aria-pressed={m===i-1} onClick={()=>set(i-1)}>{(regional||composition)&&<Icon/>}{label}</button>})}
+    </div></div>
     {children(m)}
   </section>
 }
 
-function Parcels({count}:{count:number}){
-  const boxes=count===3?[[1,30],[42,30],[21,1]]:count===2?[[21,40],[21,1]]:[[21,34]]
-  return <svg className="pc-art" viewBox="0 0 84 84" aria-hidden="true">
-    {boxes.map(([x,y])=><g key={x+'-'+y} transform={'translate('+x+' '+y+')'}>
-      <path fill="currentColor" opacity=".45" d="M0 10 21 0 42 10 21 20Z"/>
-      <path fill="currentColor" opacity=".32" d="M0 10 21 20V44L0 34Z"/>
-      <path fill="currentColor" opacity=".65" d="M42 10 21 20V44L42 34Z"/>
-      <path fill="currentColor" d="M8 14 29 4 34 6 13 16V24L8 22Z"/>
-      <path fill="white" opacity=".65" d="M7 7 12 4 34 14 29 17Z"/>
-    </g>)}
-  </svg>
-}
+const palette = ['#02438f','#3d99cb','#d9a100','#7868b3','#32937f','#c26d49']
+const categoryTitle = (name:string) => /^[IV]+$/.test(name) ? 'Cat '+name : name
+const pct = (value:number, total:number) => total ? (value/total*100).toFixed(1)+'%' : '0.0%'
 
-function Composition({rows,m}:{rows:Row[];m:number}){
-  const [dim,setDim]=useState<Dimension>('category')
-  const [selected,select]=useState('')
-  const [browse,setBrowse]=useState(false)
-  const [page,setPage]=useState(0)
+const misHeaders = ['UReP Target (%)','Achieved (%)','Gap (%)']
+const zeroMisRows = ['Category I','Category II','Category III'].map(name=>({name,values:[0,0,0]}))
+const misPercent = new Intl.NumberFormat('en-IN',{style:'percent',maximumFractionDigits:2})
+const compact = new Intl.NumberFormat('en',{notation:'compact'})
+
+function Composition({rows,m,calculation,year}:{rows:Row[];m:number;calculation?:CalculationFees;year?:string}){
   const total=sum(rows)
-  const items=m?splits[m].map(([name,fp])=>({name,fp:fp/totals[m]*total})).sort((a,b)=>b.fp-a.fp)
-    :group(rows,dim).filter(item=>item.fp!==0)
-  const first=Math.min(page,Math.floor((items.length-1)/3))*3
-  const leader=items[0]
-  const category=!m&&dim==='category'
-  const details=selected?rows.filter(r=>(r[dim]||'Unspecified')===selected).sort((a,b)=>b.fp-a.fp):[]
-  return <>
-    <div className="fp-head">
-      {m?<p>Illustrative material split &middot; {number(total)} t</p>:
-        <div className="fp-switch">
-          {(Object.keys(dimensions) as Dimension[]).map(k=><button key={k} aria-pressed={k===dim}
-            onClick={()=>{setDim(k);setPage(0)}}>{k==='format'?<Layers/>:<Box/>}{dimensions[k]}</button>)}
-        </div>}
-      {items.length>3&&<div className="pc-nav">
-        <button aria-label="Previous items" disabled={!first} onClick={()=>setPage(first/3-1)}>&larr;</button>
-        {first+1}&ndash;{Math.min(first+3,items.length)} of {items.length}
-        <button aria-label="Next items" disabled={first+3>=items.length} onClick={()=>setPage(first/3+1)}>&rarr;</button>
-        <button className="pc-view-all" aria-haspopup="dialog" onClick={()=>setBrowse(true)}>
-          <ListFilter/> View all {items.length}
-        </button>
-      </div>}
-    </div>
-    <div className="pc-grid">
-      <div className="pc-leader">
-        <span><Layers/>Largest share &middot; {m?'Material':dimensions[dim]}</span>
-        <strong><KpiNumber value={leader.fp/total*100} places={1}/>%</strong>
-        <b>{leader.name} &middot; {number(leader.fp)} t</b>
-        <div className="pc-strip">{items.slice(0,3).map((item,i)=><i key={item.name} style={{flex:item.fp,opacity:i?0.48:1}}/>)}
-          {items.length>3&&<i style={{flex:sum(items.slice(3)),opacity:.25}}/>}</div>
-      </div>
-      <div className="pc-items" key={dim+first}>
-        {items.slice(first,first+3).map((item,i)=><button className="pc-item" key={item.name}
-          disabled={!!m} aria-haspopup={m?undefined:'dialog'} onClick={()=>select(item.name)}>
-          <span><em>{category?item.name:first+i+1}</em>{category?'Category':item.name}<Box/></span>
-          <strong><KpiNumber value={item.fp}/> t</strong>
-          <span>Share <b>{(item.fp/total*100).toFixed(2)}%</b></span>
-          <Parcels count={3-i}/>
-        </button>)}
+  const labels=m?splits[m].map(([name,fp])=>({name,fp:fp/totals[m]*total}))
+    :group(rows,'category').filter(item=>item.fp>0).map(item=>({...item,name:categoryTitle(item.name)}))
+  const colors=labels.map((_,index)=>palette[index%palette.length])
+  const mis=calculation?.year?.match(/\d{4}/)?.[0]===year?.match(/\d{4}/)?.[0]?calculation?.mis:null
+  const headers=mis?.headers??misHeaders
+  const misRows=m?zeroMisRows:mis?.rows
+  return <div className="fp-composition-layout">
+    <div className="fp-composition-chart">
+      <h3>Footprint share by {m?'material':'category'}</h3>
+      {!!m&&<small>Illustrative material split</small>}
+      <div className="fp-composition-content">
+        <div className="fp-donut">
+          <FootprintDonut rows={labels} title="Packaging footprint donut chart" colors={colors} height={174} animation={false} />
+          <div><strong>{total.toLocaleString('en-US',{maximumFractionDigits:1})}</strong><small>Total footprint (t)</small></div>
+        </div>
+        <ul className="fp-composition-legend" aria-label="Footprint breakdown">
+          {labels.map((item,index)=><li className="fp-composition-entry" key={item.name}>
+            <i style={{background:colors[index]}}/><span>{item.name}</span><strong>{number(item.fp)} t</strong><small>{pct(item.fp,total)}</small>
+          </li>)}
+        </ul>
       </div>
     </div>
-    {browse && <CompositionList items={items} total={total} dimension={dim} onSelect={select} onClose={()=>setBrowse(false)}/>}
-    {selected && <CompositionDetails title={category?'CAT-'+selected:selected} records={details} onClose={()=>select('')}/>}
-  </>
+    <div className="fp-mis">
+      <h3>Target vs Achieved</h3>
+      {misRows?<>{m>0&&<small>{materials[m]} · Placeholder values</small>}
+        <div className="fp-mis-scroll" tabIndex={0} role="region" aria-label="UReP MIS columns">
+          <table><thead><tr><th scope="col">Category</th>{headers.map(header=><th scope="col" key={header}>{header}</th>)}</tr></thead>
+            <tbody>{misRows.map(row=><tr key={row.name}><th scope="row">{row.name}</th>{row.values.map((value,i)=>
+              <td key={headers[i]} className={headers[i]==='Gap (%)' && value!=null && value>0?'fp-positive-gap':undefined}>
+                {value==null?'?':misPercent.format(value)}
+              </td>)}</tr>)}</tbody>
+          </table>
+        </div></>:<p role="status">No Calculation MIS for this financial year.</p>}
+    </div>
+  </div>
 }
 
-function CompositionList({items,total,dimension,onSelect,onClose}:{
-  items:{name:string;fp:number}[]
-  total:number
-  dimension:Dimension
-  onSelect:(name:string)=>void
-  onClose:()=>void
-}){
-  const dialog=useRef<HTMLDialogElement>(null)
-  const [query,setQuery]=useState('')
-  const [order,setOrder]=useState('high')
-  const title=dimensions[dimension]
-  const matches=items.map((item,i)=>({...item,rank:i+1}))
-    .filter(item=>item.name.toLowerCase().includes(query.trim().toLowerCase()))
-  if(order==='low') matches.reverse()
-  if(order==='name') matches.sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}))
-  const subtotal=sum(matches)
-  useEffect(()=>{dialog.current?.showModal()},[])
-  return <dialog ref={dialog} className="pc-details pc-browser" aria-labelledby="pc-browser-title"
-    onClose={onClose} onClick={event=>{if(event.target===event.currentTarget)dialog.current?.close()}}>
-    <div className="pc-sheet">
-      <header>
-        <h2 id="pc-browser-title">{title} <small>{items.length}</small></h2>
-        <div className="pc-actions"><button className="pc-close" aria-label="Close list" onClick={()=>dialog.current?.close()}><X/></button></div>
-      </header>
-      <div className="pc-tools">
-        <label><Search/><input type="search" aria-label={'Search '+title} placeholder={'Search '+title}
-          value={query} onChange={event=>setQuery(event.target.value)}/></label>
-        <select aria-label="Sort entries" value={order} onChange={event=>setOrder(event.target.value)}>
-          <option value="high">Highest footprint</option>
-          <option value="low">Lowest footprint</option>
-          <option value="name">Name A–Z</option>
-        </select>
-      </div>
-      <div className="pc-results" key={query+':'+order}>
-        <div className="pc-columns"><span>Rank</span><span>{dimension==='format'?'Packaging format':title}</span><span>Footprint (t)</span><span>Share</span></div>
-        {matches.map(item=><button key={item.name} className="pc-result" aria-haspopup="dialog" onClick={()=>onSelect(item.name)}>
-          <span>{item.rank}</span><b>{item.name}</b><strong>{number(item.fp)}</strong>
-          <span>{(item.fp/total*100).toFixed(2)}%</span>
-          <i aria-hidden="true"><span style={{width:item.fp/items[0].fp*100+'%'}}/></i><ChevronRight/>
-        </button>)}
-        {!matches.length&&<div className="pc-empty">No matches <button onClick={()=>setQuery('')}>Clear search</button></div>}
-      </div>
-      <footer>
-        <output aria-live="polite">{matches.length} of {items.length} entries</output>
-        <b>{number(subtotal)} t · {(subtotal/total*100).toFixed(2)}% of total</b>
-      </footer>
-    </div>
-  </dialog>
-}
-
-function Business({rows,prior,m,yoy}:{rows:Row[];prior:Row[];m:number;yoy:boolean}){
-  const current=group(rows,'division')
-  const previous=group(prior,'division')
-  const sales=!yoy && m===0
-  const compare=yoy && previous.length>0
-  const share=!sales && !compare
-  const total=sum(current)
-  // Canvas colours must be resolved before ECharts receives the series.
-  const [theme]=useState(()=>{
-    const css=getComputedStyle(document.documentElement)
-    const token=(name:string)=>css.getPropertyValue('--'+name).trim()
-    return {ink:token('text-primary'),accent:token('chart-accent'),bar:token('chart-primary'),
-      sky:token('chart-secondary'),grid:token('chart-grid'),border:token('border-color'),
-      font:token('fp-font'),surface:token('surface')}
-  })
-  const {ink,accent,bar}=theme
-  const lineLabel=sales?'Sales quantity':share?'Footprint share (%)':prior[0].fy+' (t)'
-  const barLabel=yoy?rows[0].fy+' (t)':'Footprint (t)'
-  const compact=new Intl.NumberFormat('en',{notation:'compact'})
-  const axis={type:'value',splitNumber:5,axisLine:{show:true,lineStyle:{color:theme.border}},
-    axisLabel:{color:ink,fontSize:11,formatter:(v:number)=>compact.format(v)},
-    splitLine:{lineStyle:{color:theme.grid,type:'dashed'}}}
+function BusinessComparison({rows,weights}:{rows:Row[];weights:number[]}){
+  const [layout,setLayout]=useState<'stacked'|'grouped'>('stacked')
+  const stacked=layout==='stacked'
+  const totalWeight=weights.reduce((total,weight)=>total+weight,0)
+  const divisions=group(rows,'division')
+  const total=sum(divisions)
+  const axisWeight=stacked?totalWeight:Math.max(...weights)
+  const max=Math.max(...divisions.map(row=>row.fp))*axisWeight
   return <>
-    <p>{rows[0].fy} &middot; {m?'Estimated footprint':sales?'Footprint & sales quantity':'Footprint'} by division
-      {!share?'':yoy?' (prior FY unavailable)':' (sales unavailable)'}</p>
-    <div className="bc-axis"><span>Footprint (t)</span>{!compare&&<span>{lineLabel}</span>}</div>
-    <Chart revealAt={0.4} name={barLabel+' and '+lineLabel+' by division'} height={245} option={{
-      textStyle:{fontFamily:theme.font,fontWeight:500,color:ink},
-      grid:{top:14,bottom:35,left:42,right:compare?10:45},
-      tooltip:{trigger:'axis',renderMode:'richText',valueFormatter:(v:number)=>number(v)},
-      xAxis:{type:'category',data:current.map(r=>r.name),axisTick:{show:false},
-        axisLine:{lineStyle:{color:theme.border}},axisLabel:{interval:0,color:ink,fontSize:11}},
-      yAxis:compare?[axis]:[axis,{...axis,splitLine:{show:false},
-        axisLabel:share?{color:ink,fontSize:11,formatter:'{value}%'}:axis.axisLabel}],
-      series:[{name:barLabel,type:'bar',barWidth:'67%',barMaxWidth:48,
-        animationDuration:800,animationEasing:'cubicOut',animationDelay:(i:number)=>i*34,
-        itemStyle:{color:bar,borderRadius:[5,5,0,0]},emphasis:{itemStyle:{color:theme.sky}},data:current.map(r=>r.fp)},
-        {type:'line',name:lineLabel,yAxisIndex:compare?0:1,color:accent,
-          tooltip:{valueFormatter:(v:number)=>number(v)+(share?'%':'')},
-          showAllSymbol:true,smooth:0.16,smoothMonotone:'x',
-          animationDuration:1800,animationDelay:180,animationEasing:'linear',
-          symbol:'circle',symbolSize:9,lineStyle:{width:3,color:accent,shadowBlur:2,shadowColor:ink+'55'},
-          itemStyle:{color:accent,borderColor:ink,borderWidth:1.6},
-          areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[
-            {offset:0,color:theme.sky+'40'},{offset:1,color:theme.sky+'04'}]}},
-          data:current.map(r=>sales?r.sales:share?100*r.fp/total:previous.find(p=>p.name===r.name)?.fp??null)}]
+    <div className="fp-business-view">
+      <p>{rows[0].fy} · Combined footprint (includes estimates) by division</p>
+      <div className="fp-switch" role="group" aria-label="Business category chart layout">
+        <button type="button" aria-pressed={layout==='stacked'} onClick={()=>setLayout('stacked')}>Stacked</button>
+        <button type="button" aria-pressed={layout==='grouped'} onClick={()=>setLayout('grouped')}>Grouped</button>
+      </div>
+    </div>
+    <ul className="fp-business-legend" aria-label="Business footprint materials">
+      {materials.map((name,index)=><li key={name}><i style={{background:palette[index]}}/>{name}</li>)}
+    </ul>
+    <Chart name="Business category horizontal footprint bars" height={Math.max(175,divisions.length*(stacked?33:53)+36)} option={{
+      animation:false,
+      grid:{top:8,bottom:26,left:88,right:76},
+      xAxis:{type:'value',max:max*1.04,splitLine:{lineStyle:{color:'#dce6f0',type:'dashed'}},
+        axisLabel:{formatter:(value:number)=>compact.format(value)}},
+      yAxis:{type:'category',inverse:true,data:divisions.map(row=>row.name),
+        axisTick:{show:false},axisLabel:{interval:0,width:74,overflow:'truncate'}},
+      tooltip:{trigger:'axis',confine:true,padding:0,borderWidth:0,formatter:(items:{dataIndex:number}[])=>{
+        const row=divisions[items[0]?.dataIndex]
+        return row?tooltipCard(row.name,materials.map((name,index)=>({
+          label:name+(index?' (estimate)':''),
+          value:number(row.fp*weights[index])+' t',color:palette[index],
+        })),number(row.fp*totalWeight)+' t',pct(row.fp,total)+' of selected footprint'):''
+      }},
+      series:materials.map((name,index)=>({type:'bar',name,stack:stacked?'footprint':'',
+        data:divisions.map(row=>row.fp*weights[index]),barMaxWidth:stacked?19:12,
+        itemStyle:{color:palette[index],borderRadius:stacked&&index!==2?0:[0,3,3,0]},
+        label:{show:!stacked||index===2,distance:8,position:'right',color:'#213b60',fontSize:11,
+          formatter:({value,dataIndex}:{value:number;dataIndex:number})=>number(stacked?divisions[dataIndex].fp*totalWeight:value)},
+      })),
     }}/>
-    <div className="bc-key" style={{'--bar':bar,'--line':accent} as React.CSSProperties}>
-      <span>{barLabel}</span><span>{lineLabel}</span>
-    </div>
   </>
 }
 
-function States({rows,m}:{rows:Row[];m:number}){
-  return <IndiaMap states={group(rows,'state')} material={materials[m]} />
+function BusinessBreakdown({rows,m,weight}:{rows:Row[];m:number;weight:number}){
+  const divisions=group(rows,'division').map(row=>({...row,fp:row.fp*weight}))
+  const divisionTotals=new Map(divisions.map(({name,fp})=>[name,fp]))
+  const categoryTotals=new Map<string,Map<string,number>>()
+  for(const {division,category,fp} of rows){
+    const name=division||'Unspecified'
+    const values=categoryTotals.get(name)??new Map<string,number>()
+    const key=category||'Unspecified'
+    values.set(key,(values.get(key)??0)+fp)
+    categoryTotals.set(name,values)
+  }
+  const parts=(m?splits[m].map(([name])=>name):group(rows,'category').map(row=>row.name)).map((name,index)=>({
+    label:m?name+' (estimate)':categoryTitle(name),
+    color:palette[index%palette.length],
+    values:divisions.map(({name:division,fp})=>m
+      ?fp*splits[m][index][1]/totals[m]
+      :categoryTotals.get(division)?.get(name)??0),
+  }))
+  return <>
+    <div className="fp-business-view"><p>{rows[0].fy} · {m?materials[m]+' estimates':'Plastic footprint by category'}</p></div>
+    <ul className="fp-business-legend" aria-label="Business footprint breakdown">
+      {parts.map(({label,color})=><li key={label}><i style={{background:color}}/>{label}</li>)}
+    </ul>
+    <FootprintBars rows={divisions} parts={parts} materialMode="stacked"
+      title="Business category horizontal footprint bars" totalFor={name=>divisionTotals.get(name)??0}/>
+  </>
+}
+
+function States({rows,plasticRows,m,base}:{rows:Row[];plasticRows:Row[];m:number;base:number}){
+  const breakdown=(name:string)=>{
+    const source=plasticRows.filter(row=>(row.state||'Unspecified')===name)
+    const plastic=sum(source)
+    const stateMaterials=materials.map((name,index)=>({name,fp:index?totals[index]*plastic/base:plastic,estimated:index>0}))
+    return {
+      materials:stateMaterials,
+      categories:group(source,'category').map(row=>({...row,name:categoryTitle(row.name)})),
+      components:m>0?splits[m].map(([name,weight])=>({
+        name,fp:stateMaterials[m].fp*weight/totals[m],estimated:true,
+      })):[],
+    }
+  }
+  return <IndiaMap states={group(rows,'state')} material={m<0?'All materials':materials[m]} breakdown={breakdown} />
 }
 
 const options=(list:string[])=>list.map(value=>({value,label:value}))
@@ -246,6 +208,7 @@ const quarters=['Q1 · Apr–Jun','Q2 · Jul–Sep','Q3 · Oct–Dec','Q4 · Jan
 const defaults={search:'',fy:'',period:'Full year',part:0,division:'',state:'',material:-1}
 
 function Report({data}:{data:Row[]}){
+  const calculation=useEprFees()
   const [filters,setFilters]=useState(defaults)
   const {search,fy,period,part,division,state,material}=filters
   const [draft,setDraft]=useState(defaults)
@@ -273,14 +236,13 @@ function Report({data}:{data:Row[]}){
     (!search||terms.every(t=>[r.state,r.division,r.category,r.format,r.moc].some(v=>v?.toLowerCase().includes(t)))))
     .map(r=>({...r,fp:r.fp*factor,sales:r.sales*factor}))
   const rows=filterPeriod(annual)
-  const startYear=(label:string)=>Number(label.match(/\d{4}/)?.[0])
-  const prior=filterPeriod(data.filter(r=>startYear(r.fy)===startYear(year||'')-1))
   const base=sum(annual)
   const plastic=sum(rows)
+  const weights=[1,totals[1]/base,totals[2]/base]
   const values=[0,plastic,totals[1]*plastic/base,totals[2]*plastic/base,0]
   values[0]=material<0?plastic+values[2]+values[3]:values[material+1]
-  const scoped=(m:number)=>m?rows.map(r=>({...r,fp:r.fp*totals[m]/base})):rows
-  return <main className="fp">
+  const scoped=(m:number)=>m?rows.map(r=>({...r,fp:r.fp*(m<0?1+(totals[1]+totals[2])/base:totals[m]/base)})):rows
+  return <main className="fp fp-dashboard">
     <div className="fp-banner">
       <h1>Packaging Footprint Dashboard</h1>
       <form className="fp-card fp-controls" aria-label="Dashboard filters" onSubmit={e=>{e.preventDefault();setFilters(draft)}}>
@@ -318,6 +280,7 @@ function Report({data}:{data:Row[]}){
       {period!=='Full year'&&<p role="status">Estimated period · No monthly records. Annual figures are spread evenly over April–March ({number(factor*100)}%).</p>}
       </form>
     </div>
+    <EprSummary query={calculation} year={year}/>
     {plastic<=0?<section className="fp-card" role="status">No footprint matches these filters. <button onClick={reset}>Clear filters</button></section>:<>
     <div className="fp-kpis" data-single={material>=0}>
       {kpis.map(({label,icon:Icon,theme},i)=>
@@ -326,81 +289,12 @@ function Report({data}:{data:Row[]}){
         <strong><KpiNumber value={values[i]}/> <span className="fp-unit">t</span></strong>
         <small>{material>=0?(100*plastic/base).toFixed(2)+"% of annual footprint":i?(100*values[i]/values[0]).toFixed(2)+'% of total':'All materials'}</small>
       </div>)}</div>
-    <Panel composition heading={<Layers/>} material={material} title="Packaging Composition">{m=><Composition key={m} m={m} rows={scoped(m)}/>}</Panel>
-    <div className="fp-pair">{[false,true].map(yoy=><Panel heading={yoy?<ChartColumnIncreasing/>:<Layers/>} material={material} key={String(yoy)} title={yoy?'Business Category — Year over Year':'Business Category Comparison'}>{m=><Business prior={yoy&&!m?prior:[]} key={m} rows={scoped(m)} m={m} yoy={yoy}/>}</Panel>)}</div>
-    <Panel regional material={material} title="Statewise Analysis">{m=><States rows={scoped(m)} m={m}/>}</Panel>
+    <Panel key={material} composition heading={<Layers/>} material={material} title="Packaging Composition">{m=>
+      <Composition key={m} m={m} rows={scoped(m)} calculation={calculation.data} year={year}/>}</Panel>
+    <Panel heading={<Layers/>} material={material} key={'business-'+material} title="Business Category Comparison">{m=>
+      m<0?<BusinessComparison rows={rows} weights={weights}/>:<BusinessBreakdown rows={rows} m={m} weight={weights[m]}/>}</Panel>
+    <Panel key={`states-${material}`} regional material={material} title="Statewise Analysis">{m=>
+      <States key={m} rows={scoped(m)} plasticRows={rows} m={m} base={base}/>}</Panel>
     </>}
   </main>
-}
-
-const detailColumns = [
-  ['category','Category'], ['format','Packaging format'], ['moc','MOC'],
-  ['division','Division'], ['state','State'], ['fp','Footprint (t)']
-] as const
-const pageSize = 25
-
-function CompositionDetails({title,records,onClose}:{title:string;records:Row[];onClose:()=>void}){
-  const [page,setPage]=useState(1)
-  const [busy,setBusy]=useState<'excel'|'pdf'|null>(null)
-  const [error,setError]=useState(false)
-  const dialog=useRef<HTMLDialogElement>(null)
-  const last=Math.ceil(records.length/pageSize)
-  const start=(page-1)*pageSize
-  const total=number(sum(records))+' t'
-  const firstMiddle=Math.max(2,Math.min(page-1,last-4))
-  const pages=Array.from({length:last},(_,i)=>i+1)
-    .filter(i=>i===1||i===last||(i>=firstMiddle&&i<firstMiddle+4))
-  useEffect(()=>{dialog.current?.showModal()},[])
-  async function save(type:'excel'|'pdf'){
-    setBusy(type)
-    setError(false)
-    try{
-      const data=type==='excel'?records:records.map(r=>({...r,fp:number(r.fp)}))
-      await exportMaterials(type,'Packaging-'+title.replace(/[^a-z0-9-]+/gi,'-'),
-        [title,total,number(records.length)+' records'].join('  |  '),detailColumns,data,'Packaging Composition')
-    }catch{
-      setError(true)
-    }finally{
-      setBusy(null)
-    }
-  }
-  return <dialog className="pc-details" ref={dialog} aria-labelledby="pc-title" onClose={onClose}
-    onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close()}}>
-    <div className="pc-sheet">
-      <header>
-        <h2 id="pc-title"><span>{title}</span><strong>{total}</strong></h2>
-        <div className="pc-actions">
-          {(['excel','pdf'] as const).map(type=>{
-            const Icon=busy===type?LoaderCircle:type==='excel'?FileSpreadsheet:FileText
-            const label=type==='excel'?'Excel':'PDF'
-            return <button key={type} className={'pc-'+type} disabled={!!busy} onClick={()=>save(type)}
-              title={'Download all records as '+label} aria-label={'Download '+label} aria-busy={busy===type}>
-              <Icon aria-hidden="true"/><span>{label}</span>
-            </button>
-          })}
-          <button className="pc-close" aria-label="Close composition details" onClick={()=>dialog.current?.close()}><X/></button>
-        </div>
-      </header>
-      {error&&<p role="alert">Download failed. Please try again.</p>}
-      <div className="pc-scroll" key={page} tabIndex={0} aria-label="Composition records">
-        <table>
-          <thead><tr>{detailColumns.map(([key,label])=><th key={key} scope="col">{label}</th>)}</tr></thead>
-          <tbody>{records.slice(start,start+pageSize).map((row,i)=><tr key={i}>
-            {detailColumns.map(([key])=><td key={key}>{key==='fp'?number(row.fp):row[key]||'Unspecified'}</td>)}
-          </tr>)}</tbody>
-        </table>
-      </div>
-      <footer>
-        <output aria-live="polite">{number(start+1)}–{number(Math.min(start+pageSize,records.length))} of {number(records.length)} records</output>
-        <nav aria-label="Composition pages">
-          <button aria-label="Previous page" disabled={page===1} onClick={()=>setPage(page-1)}><ChevronLeft/></button>
-          {pages.map((n,i)=><span key={n}>
-            {i>0&&n>pages[i-1]+1&&<span aria-hidden="true">…</span>}
-            <button aria-label={'Page '+n} aria-current={page===n?'page':undefined} onClick={()=>setPage(n)}>{n}</button>
-          </span>)}
-          <button aria-label="Next page" disabled={page===last} onClick={()=>setPage(page+1)}><ChevronRight/></button>
-        </nav>
-      </footer>
-    </div>
-  </dialog>
 }

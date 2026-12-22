@@ -216,7 +216,7 @@ h1,h2,h3,.brand{font-family:"Manrope Variable","DM Sans Variable",sans-serif}
   isolation: isolate;
   overflow: hidden;
   margin: 0;
-  padding: clamp(12px, 1.35vw, 20px);
+  padding: clamp(10px, 1vw, 15px);
   min-width: 0;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
@@ -226,10 +226,10 @@ h1,h2,h3,.brand{font-family:"Manrope Variable","DM Sans Variable",sans-serif}
 }
 .target-target { background: var(--brand-primary); color: var(--text-inverse); border-color: var(--brand-primary); }
 .target-rate { background: var(--surface-yellow); }
-.target-kpi dt { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 650; }
-.target-kpi dd { margin: 8px 0 0; font-size: clamp(24px, 3vw, 42px); font-weight: 800; line-height: 1.12; letter-spacing: -.05em; overflow-wrap: anywhere; }
-.target-kpi-icon { width: 36px; height: 36px; border-radius: 10px; color: var(--brand-primary); background: var(--surface); }
-.target-kpi-icon svg { width: 20px; height: 20px; }
+.target-kpi dt { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; }
+.target-kpi dd { margin: 6px 0 0; font-size: clamp(22px, 2.4vw, 32px); font-weight: 800; line-height: 1.12; letter-spacing: -.05em; overflow-wrap: anywhere; }
+.target-kpi-icon { width: 30px; height: 30px; border-radius: 8px; color: var(--brand-primary); background: var(--surface); }
+.target-kpi-icon svg { width: 17px; height: 17px; }
 .target-target .target-kpi-icon { color: var(--brand-yellow); background: rgb(255 255 255 / 12%); }
 .target-rate .target-kpi-icon { color: var(--brand-yellow); background: var(--brand-primary); }
 .target-kpi::after {

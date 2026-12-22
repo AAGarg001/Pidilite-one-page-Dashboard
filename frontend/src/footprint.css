@@ -120,7 +120,7 @@
   border:1px solid var(--border-color);background:var(--surface);
   font-size:var(--fp-body);text-align:left;opacity:1
 }
-.pc .pc-item:first-child { background:var(--surface-blue);border-color:var(--map-level-2) }
+.pc .pc-item-slot:first-child .pc-item { background:var(--surface-blue);border-color:var(--map-level-2) }
 .pc-item:not(:disabled):hover { transform:translateY(-2px);box-shadow:var(--shadow-card);border-color:var(--brand-secondary) }
 .pc-item>span:first-child { width:100%;overflow-wrap:anywhere }
 .pc-item em { font-style:normal;font-weight:700;min-width:32px;padding:6px;text-align:center;border-radius:8px;background:var(--map-level-1) }
