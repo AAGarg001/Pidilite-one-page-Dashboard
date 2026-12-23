@@ -182,7 +182,6 @@ function States({rows,plasticRows,m,base}:{rows:Row[];plasticRows:Row[];m:number
     const stateMaterials=materials.map((name,index)=>({name,fp:index?totals[index]*plastic/base:plastic,estimated:index>0}))
     return {
       materials:stateMaterials,
-      categories:group(source,'category').map(row=>({...row,name:categoryTitle(row.name)})),
       components:m>0?splits[m].map(([name,weight])=>({
         name,fp:stateMaterials[m].fp*weight/totals[m],estimated:true,
       })):[],

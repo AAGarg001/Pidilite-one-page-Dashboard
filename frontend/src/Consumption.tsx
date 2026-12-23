@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
 import { ArrowUpRight, Building2, ChartNoAxesColumnIncreasing, ChevronLeft, ChevronRight, FlaskConical, Layers, MapPin, Package, Search, X } from 'lucide-react'
 import { KpiNumber } from './KpiNumber'
 import { api } from './model'
-import { amount, FootprintBars, FootprintDonut, FootprintShare, type FootprintAmount, type FootprintPart } from './ConsumptionCharts'
+import { Chart } from './Chart'
+import { amount, FootprintBars, FootprintDonut, FootprintShare, tooltipCard, type FootprintAmount, type FootprintPart } from './ConsumptionCharts'
 import { ConsumptionFilters, consumptionPeriodFactor, defaultConsumptionFilters } from './ConsumptionFilters'
 import './composition-details.css'
 import './consumption.css'
@@ -176,8 +177,8 @@ function Materials({ data }: { data: ConsumptionData }) {
   const relevant = data.details.filter(row => !category || row.category === category)
   for (const row of relevant) formatTotals.set(row.format, (formatTotals.get(row.format) ?? 0) + row.fp)
   const rows = Array.from(formatTotals, ([name, fp]) => ({ name, fp })).sort(byFootprint)
-  const activeFormat = formatTotals.has(format) ? format : rows[0]?.name
-  const formatDetails = relevant.filter(row => row.format === activeFormat)
+  const activeFormat = formatTotals.has(format) ? format : ''
+  const formatDetails = activeFormat ? relevant.filter(row => row.format === activeFormat) : relevant
   const grouped = new Map<string, Map<string, number>>()
   const categoryTotals = new Map<string, number>()
   for (const row of formatDetails) {
@@ -239,79 +240,69 @@ function Materials({ data }: { data: ConsumptionData }) {
       </div>
       <div className="consumption-moc-chart">
         <div className="consumption-moc-chart-heading">
-          <h3><ChartNoAxesColumnIncreasing aria-hidden="true" />{activeFormat ? `${activeFormat} MOC by Category` : 'MOC by Category'}</h3>
+          <h3><ChartNoAxesColumnIncreasing aria-hidden="true" />{activeFormat ? `${activeFormat} MOC by Category` : 'All Formats MOC by Category'}</h3>
+          {activeFormat && <button type="button" className="consumption-reset-format" onClick={() => selectFormat('')}>All formats</button>}
           <Choices label="MOC chart layout" value={mode} select={value => setMode(value === 'grouped' ? 'grouped' : 'stacked')}
             choices={[{ value: 'stacked', label: 'Stacked' }, { value: 'grouped', label: 'Grouped' }]} />
         </div>
         <Legend parts={parts} />
-        <div className="consumption-moc-plot" role="region" aria-label="Packaging format MOC breakdown" tabIndex={0}>
-          <FootprintBars rows={materials} title={`MOC footprint for ${activeFormat} (${mode})`} parts={parts}
-            materialMode={mode} height={Math.max(180, materials.length * (mode === 'grouped' ? 36 : 27) + 66)} />
+        <div key={activeFormat} className="consumption-moc-plot" role="region" aria-label="Packaging format MOC breakdown" tabIndex={0}>
+          <FootprintBars rows={materials} title={`MOC footprint for ${activeFormat || 'all formats'} (${mode})`} parts={parts}
+            materialMode={mode} eager height={Math.max(180, materials.length * (mode === 'grouped' ? 36 : 27) + 66)} />
         </div>
       </div>
     </div>
   </Section>
 }
 
-function BusinessYearOverYear({data,filters,select}:{data:ConsumptionData;filters:typeof defaultConsumptionFilters;select:(name:string)=>void}) {
-  const [mode, setMode] = useState<'stacked' | 'grouped'>('stacked')
-  const fiscalStart=(value:string)=>Number(value.match(/\d{4}/)?.[0])
-  const previousYear=data.years.find(value=>fiscalStart(value)===fiscalStart(data.fy)-1)
-  const params=new URLSearchParams({fy:previousYear??'',division:filters.division,state:filters.state,search:filters.search.trim()})
-  const previous=useQuery({queryKey:['consumption',params.toString()],enabled:Boolean(previousYear),
-    queryFn:({signal})=>api<ConsumptionData>('consumption?'+params,signal)})
-  const prior = previousYear && previous.data ? periodData(previous.data, consumptionPeriodFactor(filters)) : undefined
-  const years = prior?.divisions.length ? [data, prior] : [data]
-  const divisions = [...new Set(years.flatMap(year => year.divisions.map(row => row.name)))]
-  const categories = [...new Set(years.flatMap(year => year.categories.map(row => row.name)))]
-  const totalsByYear = years.map(year => {
-    const totals = new Map<string, Map<string, number>>()
-    for (const { division, category, fp } of year.details) {
-      const parts = totals.get(division) ?? new Map<string, number>()
-      parts.set(category, (parts.get(category) ?? 0) + fp)
-      totals.set(division, parts)
-    }
-    return totals
-  })
-  const rows = divisions.flatMap(division => years.flatMap((year, index) => {
-    const values = totalsByYear[index].get(division)
-    if (!values) return []
-    return [{ division, name: division + ' · ' + year.fy, fp: [...values.values()].reduce((total, fp) => total + fp, 0), values }]
-  }))
-  const rowsByName = new Map(rows.map(row => [row.name, row]))
+function Business({ data, open, filters }: { data: ConsumptionData; open: OpenDetails; filters: typeof defaultConsumptionFilters }) {
+  const fiscalStart = (value: string) => Number(value.match(/\d{4}/)?.[0])
+  const earlierYears = data.years.filter(year => fiscalStart(year) < fiscalStart(data.fy))
+    .sort((a, b) => fiscalStart(a) - fiscalStart(b))
+  const history = useQueries({ queries: earlierYears.map(fy => {
+    const params = new URLSearchParams({ fy, division: filters.division, state: filters.state, search: filters.search.trim() }).toString()
+    return { queryKey: ['consumption', params], queryFn: ({ signal }: { signal: AbortSignal }) => api<ConsumptionData>('consumption?' + params, signal) }
+  }) })
+  const factor = consumptionPeriodFactor(filters)
+  const years = [...history.map(query => query.data ? periodData(query.data, factor) : undefined), data]
+  const yearLabels = [...earlierYears, data.fy]
+  const categories = ['I', 'II', 'III']
   const parts = categories.map(category => ({
     label: categoryLabel(category), color: categoryColor(category),
-    values: rows.map(row => row.values.get(category) ?? 0),
+    values: years.map(year => year?.categories.find(row => row.name === category)?.fp ?? null),
   }))
-  return <div className="consumption-yoy">
-    {previousYear && (previous.isPending?<p role="status">Loading prior-year footprint…</p>:
-      previous.isError?<p role="alert">Prior-year footprint unavailable. <button type="button" onClick={()=>previous.refetch()}>Retry</button></p>:
-      !prior?.divisions.length&&<p role="status">No prior-year footprint matches these filters.</p>)}
-    {rows.length>0&&<>
-      <div className="fp-business-view">
-        <Legend parts={parts}/>
-        <div className="fp-switch" role="group" aria-label="Year-on-year category bar layout">
-          <button type="button" aria-pressed={mode==='stacked'} onClick={()=>setMode('stacked')}>Stacked</button>
-          <button type="button" aria-pressed={mode==='grouped'} onClick={()=>setMode('grouped')}>Grouped</button>
-        </div>
-      </div>
-      <FootprintBars rows={rows} parts={parts} materialMode={mode}
-        title="Business category year-over-year footprint comparison"
-        height={Math.max(175, rows.length * (mode === 'grouped' ? Math.max(40, parts.length * 15) : 32) + 57)}
-        totalFor={name=>rowsByName.get(name)?.fp ?? 0}
-        onSelect={name=>{
-          const row = rowsByName.get(name)
-          if (row && totalsByYear[0].has(row.division)) select(row.division)
-        }}/>
-    </>}
-  </div>
-}
-
-function Business({ data, open, filters }: { data: ConsumptionData; open: OpenDetails; filters: typeof defaultConsumptionFilters }) {
-  const selectDivision = (name: string) => open(bomTable('Division · ' + name,
-    data.details.filter(row => row.division === name), [['category', 'Category'], ['moc', 'MOC']]))
+  const failed = history.filter(query => query.isError)
   return <Section id="consumption-business" title="Business Category Year on Year Analysis" source="BOM" icon={<Building2 aria-hidden="true" />}>
-    <BusinessYearOverYear data={data} filters={filters} select={selectDivision} />
+    <div className="consumption-yoy">
+      <div className="fp-business-view"><h3>Trend Analysis</h3><Legend parts={parts}/></div>
+      {history.some(query => query.isPending) && <p role="status">Loading prior-year footprint…</p>}
+      {failed.length > 0 && <p role="alert">Some prior-year data is unavailable. <button type="button"
+        onClick={() => failed.forEach(query => query.refetch())}>Retry</button></p>}
+      {!earlierYears.length && <p className="consumption-trend-note">One financial year is available for this view.</p>}
+      <Chart name="Business category year-over-year footprint trend" height={280} selectSeries="series"
+        onSelect={index => {
+          const year = years[index]
+          if (year?.details.length) open(bomTable('Footprint · ' + year.fy, year.details,
+            [['division', 'Business code'], ['category', 'Category'], ['moc', 'MOC']]))
+        }}
+        option={{
+          grid: { left: 52, right: 26, top: 18, bottom: 40 },
+          tooltip: { trigger: 'axis', confine: true, renderMode: 'html', padding: 0, borderWidth: 0,
+            formatter: (items: { dataIndex: number }[]) => {
+              const index = items[0]?.dataIndex
+              const year = years[index]
+              return year ? tooltipCard(year.fy, parts.map(part => ({
+                label: part.label, color: part.color, value: part.values[index] == null ? '—' : amount(part.values[index]) + ' t',
+              })), amount(year.total) + ' t') : ''
+            } },
+          xAxis: { type: 'category', boundaryGap: yearLabels.length === 1, data: yearLabels },
+          yAxis: { type: 'value', axisLabel: { formatter: (value: number) => amount(value) }, splitLine: { lineStyle: { color: '#dce6f0' } } },
+          series: parts.map(part => ({
+            type: 'line', name: part.label, data: part.values, itemStyle: { color: part.color },
+            symbol: 'circle', symbolSize: 9, showSymbol: true, lineStyle: { width: 3 },
+          })),
+        }} />
+    </div>
   </Section>
 }
 

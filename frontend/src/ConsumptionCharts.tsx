@@ -88,8 +88,9 @@ export function FootprintDonut({ rows, title, onSelect, colors, height = 207, an
   }} />
 }
 
-export function FootprintBars({ rows, title, onSelect, parts, materialMode, totalFor, height }: Omit<PlotProps, 'onSelect'> & {
+export function FootprintBars({ rows, title, onSelect, parts, materialMode, totalFor, height, eager }: Omit<PlotProps, 'onSelect'> & {
   onSelect?: PlotProps['onSelect']; parts: FootprintPart[]; materialMode?: 'stacked' | 'grouped'; height?: number; totalFor?: (name: string) => number
+  eager?: boolean
 }) {
   if (!rows.length) return <p role="status">No footprint records for this selection.</p>
   const categories = { type: 'category', inverse: true, data: rows.map(row => row.name), axisTick: { show: false },
@@ -104,7 +105,7 @@ export function FootprintBars({ rows, title, onSelect, parts, materialMode, tota
     return { end, total: values.reduce((sum, value) => sum + value, 0) }
   })
   const totalLabel = { show: true, color: '#213b60', fontSize: 11, distance: 6 }
-  return <Chart name={title} height={height ?? Math.max(175, rows.length * 32 + 48)}
+  return <Chart name={title} height={height ?? Math.max(175, rows.length * 32 + 48)} eager={eager}
     onSelect={onSelect ? index => onSelect(rows[index].name) : undefined} option={{
     grid: materialMode ? { left: 103, right: 79, top: 10, bottom: 57 } : { left: 108, right: 75, top: 7, bottom: 31 },
     tooltip: totalFor ? { ...htmlTooltip, trigger: 'axis',

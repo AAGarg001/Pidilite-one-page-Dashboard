@@ -1,6 +1,7 @@
 import { ProcurementSkeleton, SectionSkeleton } from './FootprintSkeleton'
 import { Upcoming } from './Upcoming'
 import { DataUpload } from './DataUpload'
+import { Report } from './Report'
 import { Consumption } from './Consumption'
 import { PackagingDashboard } from './PackagingDashboard'
 import { ExportingDashboard } from './chartReveal'
@@ -167,7 +168,7 @@ function App() {
             <Pivot key={params.toString()} fy={fy} months={summary.data.months} />
             <Trend data={summary.data} /><Distribution key={`distribution-${params}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
-    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : isFootprint ? <Footprint query={footprint} /> : hash === '#packaging' ? <PackagingDashboard /> : hash === '#consumption' ? <Consumption /> : hash === '#upload' ? <DataUpload /> : <Upcoming route={hash} />}</div>
+    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : isFootprint ? <Footprint query={footprint} /> : hash === '#packaging' ? <PackagingDashboard /> : hash === '#consumption' ? <Consumption /> : hash === '#upload' ? <DataUpload /> : hash === '#report' ? <Report /> : <Upcoming route={hash} />}</div>
     <Definitions data={summary.data} dialog={dialog} />
   </div>{introShowing && <Intro onDone={() => setIntroShowing(false)} />}</>
 }

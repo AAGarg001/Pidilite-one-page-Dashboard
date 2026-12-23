@@ -23,14 +23,13 @@ const labels:Record<string,string>={
 const tonnes=(v:number)=>v.toLocaleString('en-US',{maximumFractionDigits:3})+' t'
 type StateValue={name:string;fp:number}
 const materialColors=['#07448e','#258add','#78b8fa']
-const categoryColors=['#07448e','#0874d7','#55a9f2','#89a9ce']
 const share=(value:number,total:number)=>total?100*value/total:0
 const percent=(value:number)=>value.toFixed(1)+'%'
 
 const bands=[10,5,2,1,0]
 const bandColor=(band:number)=>'var(--map-level-'+(5-band)+')'
 type MaterialFootprint = StateValue & {estimated:boolean}
-type Breakdown = { materials: MaterialFootprint[]; categories: StateValue[]; components: MaterialFootprint[] }
+type Breakdown = { materials: MaterialFootprint[]; components: MaterialFootprint[] }
 
 function StateOutline({code,name}:{code:string;name:string}){
   const svg=useRef<SVGSVGElement>(null)
@@ -65,24 +64,14 @@ export function IndiaMap({states,material,breakdown}:{states:StateValue[];materi
   const selected=active??leader
   const detail=breakdown(selected.sourceName)
   const allMaterials=material==='All materials'
-  const showPlasticCategories=allMaterials||material==='Plastic'
   const visibleMaterials=detail.materials
     .map((row,index)=>({...row,color:materialColors[index]}))
     .filter(row=>allMaterials||row.name===material)
   const materialTotal=visibleMaterials.reduce((sum,row)=>sum+row.fp,0)
-  const plasticTotal=detail.materials[0].fp
-  const standardCategories=['Cat I','Cat II','Cat III','PWM-NA']
-  const categoryTotals=new Map(detail.categories.map(row=>[row.name,row.fp]))
-  const categories=[...new Set([...standardCategories,...categoryTotals.keys()])]
-  const plasticCategories=categories.map((name,index)=>({
-    name,fp:categoryTotals.get(name)??0,estimated:false,color:categoryColors[index%categoryColors.length],
-  }))
   const components=detail.components.map((row,index)=>({...row,color:materialColors[index]}))
   const chartRows=components.length?components:visibleMaterials
-  const detailRows=showPlasticCategories?plasticCategories:components
-  const popupRows=allMaterials?visibleMaterials:detailRows
-  const breakdownTitle=showPlasticCategories?'Plastic by Category':material+' share'
-  const breakdownTotal=showPlasticCategories?plasticTotal:materialTotal
+  const popupRows=allMaterials?visibleMaterials:components
+  const breakdownTitle=material+' share'
   const clearSelection=()=>{setHover('');setPin('')}
   function events(code:string){
     return {
@@ -145,12 +134,12 @@ export function IndiaMap({states,material,breakdown}:{states:StateValue[];materi
             <b>{active.name}</b>
             <strong>{tonnes(active.fp)}</strong>
             <small>{active.share} of filtered total</small>
-            <dl className="im-pop-materials" aria-label="Material footprint">
+            {popupRows.length>0&&<dl className="im-pop-materials" aria-label="Material footprint">
               {popupRows.map(({ name, fp, estimated }) => <div key={name}>
                 <dt>{name}{estimated && <small>Estimate</small>}</dt>
                 <dd>{tonnes(fp)}</dd>
               </div>)}
-            </dl>
+            </dl>}
           </div>
         </div>}
         {!active&&<div className="im-guide"><MapPin size={18}/>Select a state to see its breakdown</div>}
@@ -183,11 +172,11 @@ export function IndiaMap({states,material,breakdown}:{states:StateValue[];materi
             </dl>
           </div>
         </section>
-        <section className="im-detail-card" aria-label={breakdownTitle}>
+        {components.length>0&&<section className="im-detail-card" aria-label={breakdownTitle}>
           <h4>{breakdownTitle}</h4>
           <ul className="im-categories">
-            {detailRows.map(({name,fp,color})=>{
-              const portion=share(fp,breakdownTotal)
+            {components.map(({name,fp,color})=>{
+              const portion=share(fp,materialTotal)
               return <li key={name}>
                 <span>{name}</span>
                 <i aria-hidden="true"><span style={{width:Math.min(100,Math.max(0,portion))+'%',background:color}}/></i>
@@ -195,7 +184,7 @@ export function IndiaMap({states,material,breakdown}:{states:StateValue[];materi
               </li>
             })}
           </ul>
-        </section>
+        </section>}
       </div>
     </aside>
   </div>

@@ -2,7 +2,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import './mobile-navigation.css'
 import logo from './assets/pidilite-official.jpg'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CloudUpload, UsersRound, Package, Gauge, Recycle, ShoppingCart, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react'
+import { CloudUpload, FileSpreadsheet, UsersRound, Package, Gauge, Recycle, ShoppingCart, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react'
 import { Button } from './components/ui/button'
 
 const packagingRoutes = ['#packaging', '#consumption', '#procured']
@@ -77,6 +77,7 @@ export function Sidebar({ active, collapsed, toggle }: { active: string; collaps
         </div>
       </div>
       {link('#upload', 'Data Upload', <CloudUpload />)}
+      {link('#report', 'Report', <FileSpreadsheet />)}
       {link('#users', 'Users', <UsersRound />)}
     </nav>
   }
@@ -94,6 +95,7 @@ const mobileTabs = [
   {href:'#dashboard', label:'Dashboard', icon:LayoutGrid},
   {href:'#packaging', label:'Plastic Packaging', icon:Package},
   {href:'#upload', label:'Data Upload', icon:CloudUpload},
+  {href:'#report', label:'Report', icon:FileSpreadsheet},
   {href:'#users', label:'Users', icon:UsersRound},
 ]
 const packagingLinks = [

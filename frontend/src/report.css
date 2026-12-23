@@ -1,0 +1,162 @@
+.report-page { gap: 14px; }
+.report-page .report-banner { align-items: center; gap: 12px; }
+.report-banner p { margin: 2px 0 0; color: var(--text-secondary); }
+.report-banner-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.report-page .report-formula-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px;
+  padding: 6px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+  color: var(--text-primary); background: var(--surface-blue); font-weight: 700;
+}
+.report-formula-button svg { width: 16px; height: 16px; }
+.report-page .report-formula-button[aria-pressed=true] { color: var(--text-inverse); background: var(--brand-primary); }
+.report-page .report-tabs {
+  width: max-content; max-width: 100%; gap: 3px; padding: 4px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface-blue);
+}
+.report-page .report-tabs button { flex: none; padding: 8px 13px; border-radius: var(--radius-sm); font-size: var(--fp-label); white-space: nowrap; }
+.report-tabs .report-tab-active { border-radius: var(--radius-sm); background: var(--brand-primary); }
+.report-tabs button[data-state=on] span { color: var(--text-inverse); font-weight: 700; }
+.report-overview-heading, .report-sheet-heading, .report-pagination {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
+}
+.report-overview-heading h2, .report-sheet-heading h3 {
+  display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-primary);
+}
+.report-overview-heading h2 svg, .report-sheet-heading svg { width: 19px; height: 19px; flex: none; }
+.report-overview-heading > span {
+  padding: 5px 9px; border-radius: var(--radius-sm); color: var(--text-primary); background: var(--surface-blue);
+  font-size: var(--fp-helper); font-weight: 700;
+}
+.report-metrics { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin-top: 12px; }
+.report-metric { min-width: 0; min-height: 100px; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--background); }
+.report-metric-primary { color: var(--text-inverse); background: var(--brand-primary); border-color: var(--brand-primary); }
+.report-metric dl { margin: 0; }
+.report-metric dt { font-size: var(--fp-label); font-weight: 700; }
+.report-metric dd { margin: 5px 0 0; font-size: clamp(18px, 2.1cqw, 28px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.report-metric dd span, .report-metric dd small { font-size: var(--fp-helper); font-weight: 500; }
+.report-metric dd small { display: block; margin-top: 5px; }
+.fp .report-metric-primary small { color: var(--text-inverse); }
+.report-page .report-sheet-tabs { width: 100%; flex-wrap: wrap; }
+.report-sheet { margin-top: 12px; }
+.report-sheet-heading h3 { font-size: var(--fp-heading); }
+.report-search { display: flex; flex-wrap: wrap; gap: 5px; max-width: 100%; }
+.report-search input { width: min(220px, 100%); min-width: 0; flex: 1 1 120px; padding: 7px 8px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--surface); }
+.report-page .report-search button, .report-page .report-pagination button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 9px;
+  border-radius: var(--radius-sm); color: var(--text-primary); background: var(--surface-blue); font-weight: 700;
+}
+.report-search button svg, .report-pagination button svg { width: 15px; height: 15px; }
+.report-status { margin: 9px 0 0; color: var(--text-secondary); font-size: var(--fp-label); }
+.report-status button { text-decoration: underline; }
+.report-availability { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 12px 0 0; }
+.report-availability .report-metric:last-child { background: var(--surface-blue); }
+.report-table-scroll { max-width: 100%; overflow: auto; margin-top: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.report-table-scroll { max-height: 510px; }
+.report-sheet table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: var(--fp-label); }
+.report-page .report-sheet :is(th, td) { padding: 8px 12px; border-bottom: 1px solid var(--border-color); white-space: nowrap; text-align: left; }
+.report-sheet thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-blue); color: var(--text-primary); }
+.report-sheet tbody tr:nth-child(even), .report-sheet tfoot { background: var(--background); }
+.report-page .report-sheet .report-number { text-align: right; }
+.report-sheet .report-category-table { table-layout: fixed; min-width: 280px; }
+.report-page .report-sheet .report-category-table :is(th, td):nth-child(2) { text-align: center; }
+.report-sheet tbody tr[data-total=true] td { background: var(--surface-blue); color: var(--text-primary); font-weight: 750; }
+.report-pagination { margin-top: 8px; font-size: var(--fp-helper); color: var(--text-secondary); }
+.report-pagination nav { display: flex; align-items: center; gap: 7px; }
+.report-page .report-pagination button:disabled { opacity: .42; cursor: default; }
+.report-page :is(button,input,[tabindex]):focus-visible { outline: 2px solid var(--brand-secondary); outline-offset: 2px; }
+.report-page .report-formula {
+  min-height: 360px; padding: 0; overflow: hidden;
+  color: var(--text-dark); font: 400 14px/1.6 var(--fp-font);
+}
+.formula-tabs { display: flex; justify-content: center; padding: 10px; border-bottom: 1px solid var(--border-color); }
+.report-page .formula-tabs .report-tabs button { min-width: 82px; font-size: 14px; font-weight: 650; }
+.formula-layout { display: grid; grid-template-columns: clamp(172px,19cqw,224px) minmax(0,1fr); }
+.formula-sidebar { padding: 18px 12px; border-right: 1px solid var(--border-color); }
+.formula-sidebar span { padding-inline: 9px; color: var(--text-secondary); font-size: 12px; font-weight: 750; letter-spacing: .055em; text-transform: uppercase; }
+.report-page .formula-sidebar button {
+  display: flex; align-items: center; gap: 8px; margin-top: 5px; padding: 8px 9px;
+  border-radius: var(--radius-sm); color: var(--text-primary); background: var(--surface-blue);
+  font: 650 14px/1.35 var(--fp-font); width: 100%; text-align: left;
+}
+.formula-sidebar svg { flex: none; width: 16px; height: 16px; }
+.report-page .formula-sidebar button[aria-pressed=false] { background: transparent; color: var(--text-dark); }
+.report-page .formula-sidebar button[aria-pressed=false]:hover { background: var(--surface-blue); }
+.report-page .formula-sidebar button:disabled { opacity: .62; cursor: default; }
+.formula-content {
+  min-width: 0; max-height: min(72vh,780px); overflow: auto; overscroll-behavior: contain;
+  padding: clamp(16px, 2.2vw, 32px); background: var(--background); font-size: 14px; line-height: 1.6;
+}
+.report-page .formula-content :is(h2,h3,h4) {
+  margin: 0; color: var(--text-dark); font-family: var(--fp-font); line-height: 1.25; letter-spacing: -.018em;
+}
+.report-page .formula-content h2 { color: var(--text-primary); font-size: clamp(21px, 2cqw, 27px); font-weight: 760; }
+.report-page .formula-content h3 { font-size: clamp(16px, 1.55cqw, 19px); font-weight: 740; }
+.report-page .formula-content h4 { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.report-page .formula-content .formula-output h2 { font-size: clamp(17px, 1.6cqw, 20px); }
+.report-page .formula-content p { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
+.report-page .formula-content small { font-size: 13px; line-height: 1.45; }
+.sales-formula-content .formula-section-heading strong { color: var(--text-primary); }
+.formula-content .sales-formula-note { margin-top: 18px; }
+.report-page .sales-formula-note p { color: inherit; }
+.sales-formula-note p b { margin-right: 4px; }
+.formula-group, .formula-output + .formula-output { margin-top: 26px; }
+.report-page .formula-group h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.formula-group h3::after { content: ''; flex: 1; min-width: 24px; border-top: 1px solid var(--border-color); }
+.formula-group h3 span { color: var(--brand-primary); font-size: 12px; letter-spacing: .045em; }
+.formula-example + .formula-example { margin-top: 17px; }
+.formula-details, .formula-callout, .formula-unit, .formula-table-scroll {
+  margin: 10px 0 0; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--surface);
+}
+.formula-details > div { display: grid; grid-template-columns: 106px minmax(0,1fr); gap: 11px; padding: 8px 12px; }
+.formula-details > div + div { border-top: 1px solid var(--border-color); }
+.formula-details dt { color: var(--text-secondary); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.formula-details dd { margin: 0; overflow-wrap: anywhere; }
+.formula-details strong { color: var(--text-primary); }
+.formula-references ul, .formula-callout { list-style: none; }
+.formula-references ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; }
+.formula-references li { padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--surface); }
+.formula-outcomes { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: 8px; margin-top: 10px; }
+.report-page .formula-outcomes > p, .report-page .formula-content .formula-callout {
+  margin: 0; padding: 9px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--surface);
+}
+.report-page .formula-content .formula-callout { margin-top: 10px; }
+.formula-categories p { text-align: center; }
+.formula-categories small, .formula-unit small { display: block; }
+.report-page .formula-content [data-tone=green] { color: #096645; background: #ebf9f1; border-color: #a2dfc1; }
+.report-page .formula-content [data-tone=amber] { color: #844600; background: var(--surface-yellow); border-color: #f1d38a; }
+.report-page .formula-content [data-tone=blue] { color: var(--text-primary); background: var(--surface-blue); border-color: var(--map-level-2); }
+.report-page .formula-content [data-tone=purple] { color: #66449a; background: #f6effc; border-color: #e0cef2; }
+.report-page .formula-content [data-tone=red] { color: #aa2230; background: #fff1f2; border-color: #f1c9ce; }
+.formula-unit { display: grid; grid-template-columns: 98px minmax(0,1fr); gap: 10px; padding: 10px 12px; }
+.formula-unit header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px; }
+.formula-table-scroll { overflow-x: auto; }
+.report-page .formula-table-scroll table { font-size: 14px; line-height: 1.55; }
+.report-page .formula-table-scroll :is(th,td) { padding: 8px 12px; text-align: left; vertical-align: top; }
+.report-page .formula-table-scroll tbody th { position: static; background: transparent; }
+.formula-table-scroll tfoot { background: var(--surface-blue); font-weight: 750; }
+.sales-bom-group:nth-of-type(2) h3 span { color: #096645; }
+.sales-bom-group:nth-of-type(3) h3 span { color: #66449a; }
+.sales-bom-group:nth-of-type(4) h3 span { color: #aa2230; }
+.sales-output-content pre {
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 500 13px/1.75 ui-monospace, Consolas, monospace;
+}
+.sales-bom-notes { margin: 7px 0 0; padding-inline-start: 20px; color: var(--text-secondary); }
+.report-page .sales-output-content .formula-table-scroll :is(th, td) { white-space: normal; min-width: 0; vertical-align: top; }
+.formula-group > .formula-example:first-of-type { margin-top: 12px; }
+.report-page .formula-content .sales-reference-steps { padding-inline-start: 28px; }
+@media (max-width: 1150px) { .report-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 600px) {
+  .report-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .report-metric-primary { grid-column: 1/-1; }
+  .report-metric { min-height: 84px; }
+  .report-availability { grid-template-columns: minmax(0,1fr); }
+  .formula-layout { grid-template-columns: minmax(0,1fr); }
+  .formula-sidebar { padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border-color); }
+  .formula-sidebar [role=group] { display: flex; flex-wrap: wrap; gap: 4px; }
+  .report-page .formula-sidebar button { width: fit-content; }
+  .formula-content { max-height: 67vh; }
+  .formula-details > div { grid-template-columns: 76px minmax(0,1fr); gap: 8px; padding-inline: 9px; }
+  .formula-unit { grid-template-columns: minmax(0,1fr); }
+  .report-page .report-sheet-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+}

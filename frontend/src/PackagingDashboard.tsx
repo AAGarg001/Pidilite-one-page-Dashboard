@@ -131,6 +131,8 @@ export function PackagingDashboard() {
   const businessRows = (data?.details ?? []).map(row => ({
     name: row.division, category: categoryName(row.category), values: { footprint: row.fp * factor },
   }))
+  const businessTotal = businessRows.reduce((total, row) => total +
+    (!effectiveBusinessCategory || row.category === categoryName(effectiveBusinessCategory) ? row.values.footprint : 0), 0)
   const vendorRows = (procured?.vendors ?? []).map(row => ({
     name: row.vendor, category: row.category,
     values: { plastic: row.plastic == null ? null : Number(row.plastic), recycled: row.recycled == null ? null : Number(row.recycled) },
@@ -192,28 +194,42 @@ export function PackagingDashboard() {
               const validation = validationInScope ? calculation.data?.categories.find(row => row.name === name) : undefined
               return <tr key={name}><th scope="row">{name}</th>
                 {metrics.map(metric => <td key={metric}>{tonnes(total?.[metric])}</td>)}
-                <td>{rateText(validation?.epr)}</td><td>0</td></tr>
+                <td className={validation?.epr != null && Math.abs(validation.epr) > .4 ? 'packaging-epr-alert' : undefined}>
+                  {rateText(validation?.epr)}
+                </td><td>0</td></tr>
             })}
           </Mis>
         </div>
       </div>
     </section>
     <section className="fp-card consumption-card" aria-labelledby="packaging-ranking">
-      <header className="fp-head"><h2 id="packaging-ranking"><Building2 aria-hidden="true" />Top Business / Vendor Analysis</h2></header>
+      <header className="fp-head"><h2 id="packaging-ranking"><Building2 aria-hidden="true" />Business and Vendor Analysis</h2></header>
       <div className="packaging-columns">
         <div className="packaging-chart-panel" role="region" aria-labelledby="packaging-business-chart">
-          <h3 id="packaging-business-chart">Top businesses by footprint</h3>
+          <header className="packaging-chart-heading">
+            <h3 id="packaging-business-chart">Businesses by footprint</h3>
+            {consumptionAvailable && <span className="packaging-business-total">Total <strong>{tonnes(businessTotal)} MT</strong></span>}
+          </header>
           <CategoryControl title="Business category" value={effectiveBusinessCategory} change={setBusinessCategory} options={footprintCategories} />
-          <PackagingRanking name="Top business footprint chart" rows={businessRows} measures={['footprint']} select={openBusiness}
+          <PackagingRanking name="Business footprint chart" rows={businessRows} measures={['footprint']} select={openBusiness} footprintTotal={businessTotal}
             categories={(effectiveBusinessCategory ? [effectiveBusinessCategory] : footprintCategories).map(categoryName)}
             empty={<p className="packaging-note">{consumption.isPending ? 'Loading business footprint…' : 'No business footprint for this selection.'}
               {consumption.isError && <button onClick={() => consumption.refetch()}>Retry consumption</button>}</p>} />
         </div>
-        <div className="packaging-chart-panel" role="region" aria-labelledby="packaging-vendor-chart">
-          <h3 id="packaging-vendor-chart">Top vendors by {view === 'recycled' ? 'recycled quantity' : 'plastic quantity'}</h3>
-          <CategoryControl title="Vendor category" value={effectiveVendorCategory} change={setVendorCategory} options={procCategories} />
-          <PackagingRanking name="Top procurement vendors chart" rows={vendorRows} measures={metrics} select={openVendor}
+        <div className="packaging-chart-panel packaging-vendor-panel" role="region" aria-labelledby="packaging-vendor-chart">
+          <PackagingRanking name="Top 10 procurement vendors chart" rows={vendorRows} measures={metrics} select={openVendor}
             categories={effectiveVendorCategory ? [effectiveVendorCategory] : procCategories}
+            renderHeader={totals => <>
+              <header className="packaging-chart-heading packaging-vendor-heading">
+                <h3 id="packaging-vendor-chart">Top 10 vendors by {view === 'recycled' ? 'recycled quantity' : 'plastic quantity'}</h3>
+                {metrics.some(metric => totals[metric] != null) && <div className="packaging-vendor-total" aria-label="Top 10 vendor totals">
+                  {metrics.map(metric => <span key={metric}>{metrics.length > 1 ? label[metric] : 'Total'}
+                    {' '}<strong>{totals[metric] == null ? dash : tonnes(totals[metric]) + ' MT'}</strong>
+                  </span>)}
+                </div>}
+              </header>
+              <CategoryControl title="Vendor category" value={effectiveVendorCategory} change={setVendorCategory} options={procCategories} />
+            </>}
             empty={<p className="packaging-note" role="status">{procuredStatus}
               {(years.isError || procurement.isError) && <button onClick={() => years.isError ? years.refetch() : procurement.refetch()}>Retry</button>}</p>} />
         </div>

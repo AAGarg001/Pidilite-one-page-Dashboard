@@ -4,10 +4,12 @@ import { z } from 'zod'
 import { fileURLToPath, URL } from 'node:url'
 import Decimal from 'decimal.js'
 import { db, categories, displayCategory, measures, monthsFor } from './db.mjs'
+import { reports } from './reports.mjs'
 
 Decimal.set({ precision: 34 })
 export const app = express()
 app.disable('x-powered-by')
+app.use('/api/reports', reports)
 const fit = z.coerce.number().int().min(1900).max(9998)
 const searchFilter = z.string().max(300).optional()
 const vendorFilter = z.string().max(300).optional()
@@ -134,6 +136,7 @@ app.get('/api/footprint', async (_req, res) => {
         CASE WHEN jsonb_typeof(cells->'R')='number' THEN (cells->>'R')::numeric ELSE 0 END fp,
         CASE WHEN jsonb_typeof(cells->'K')='number' THEN (cells->>'K')::numeric ELSE 0 END qty
       FROM "Footprint Packaging" WHERE sheet='BOM' AND row_no>3 AND cells ? 'U'
+        AND trim(cells->>'N') IN ('I', 'II', 'III')
     )
     SELECT category,format,moc,fy,division,state,
       sum(fp*coalesce(fp_share,sales_share,1))::float8 fp,
@@ -169,6 +172,7 @@ app.get('/api/consumption', async (req, res) => {
         (cells->>'R')::numeric fp
       FROM "Footprint Packaging"
       WHERE sheet='BOM' AND row_no>3 AND jsonb_typeof(cells->'R')='number'
+        AND trim(cells->>'N') IN ('I', 'II', 'III')
     ), report_year AS (
       SELECT coalesce(nullif($1, ''), max(fy)) fy, count(DISTINCT fy)=1 state_year_known FROM bom_source
     ), annual AS MATERIALIZED (

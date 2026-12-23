@@ -7,13 +7,16 @@ import { useChartReveal } from './chartReveal'
 
 use([BarChart, HeatmapChart, LineChart, PieChart, GridComponent, TooltipComponent, VisualMapComponent, MarkPointComponent, AriaComponent, CanvasRenderer])
 export type ChartOption = EChartsCoreOption
-export function Chart({ option, name, height, onSelect, selectSeries = 'series.bar', revealAt }: {
+export function Chart({ option, name, height, onSelect, selectSeries = 'series.bar', revealAt, eager = false }: {
   revealAt?: number; option: ChartOption; name: string; height: number | '100%'; onSelect?: (index: number) => void
+  eager?: boolean
   selectSeries?: 'series' | 'series.bar' | 'series.pie'
 }) {
   const element = useRef<HTMLDivElement>(null)
   const chart = useRef<ReturnType<typeof init> | null>(null)
-  const { ready, animate } = useChartReveal(element, revealAt)
+  const reveal = useChartReveal(element, revealAt)
+  const ready = eager || reveal.ready
+  const animate = !eager && reveal.animate
   const [replay, setReplay] = useState(0)
   const lastReplay = useRef(0)
   useEffect(() => {

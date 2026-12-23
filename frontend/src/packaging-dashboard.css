@@ -17,6 +17,14 @@
 .packaging-columns h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .packaging-columns .packaging-mis { min-width: 0; max-width: 100%; }
 .packaging-mis th[scope="col"] { white-space: normal; }
+.packaging-mis td.packaging-epr-alert { color: #b91c28; font-weight: 700; }
+.packaging-chart-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.packaging-chart-heading h3 { margin: 0; }
+.packaging-business-total, .packaging-vendor-total { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-blue); color: var(--brand-primary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.packaging-vendor-panel { container: vendor-panel / inline-size; }
+.packaging-vendor-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.packaging-vendor-total { justify-content: flex-end; font-size: 11px; gap: 6px 8px; }
+.packaging-vendor-total span { white-space: nowrap; }
 .packaging-chart-panel {
   border: 1px solid var(--border-color); border-radius: var(--radius-md);
   padding: clamp(12px, 1.25cqw, 20px); background: var(--surface);
@@ -33,4 +41,8 @@
 }
 @media (max-width: 550px) {
   .packaging-dashboard .packaging-metrics { grid-template-columns: minmax(0, 1fr); }
+}
+@container vendor-panel (max-width: 430px) {
+  .packaging-vendor-heading { grid-template-columns: minmax(0, 1fr); }
+  .packaging-vendor-total { justify-self: start; justify-content: flex-start; }
 }

@@ -11,7 +11,7 @@
     right:max(10px,env(safe-area-inset-right));
     display:grid;
 
-    grid-template-columns:repeat(4,minmax(0,1fr));
+    grid-template-columns:repeat(5,minmax(0,1fr));
     max-width:560px;
     margin:auto;
     height:66px;
@@ -24,7 +24,7 @@
   .dock-rail {
     position:absolute;
     left:0;top:-21px;
-    width:25%;height:52px;
+    width:20%;height:52px;
     display:grid;place-items:center;
     pointer-events:none;
   }

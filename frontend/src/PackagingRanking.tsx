@@ -9,10 +9,13 @@ const labels = { footprint: 'Footprint', plastic: 'Plastic', recycled: 'Recycled
 const categoryColors = new Map([['Category I', '#02438f'], ['Category II', '#2197be'], ['Category III', '#d49d08']])
 const color = (category: string) => categoryColors.get(category) ?? '#8799af'
 const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
+const percent = new Intl.NumberFormat('en-IN', { style: 'percent', maximumFractionDigits: 2 })
 const quantity = (value: number | null | undefined) => value == null ? '—' : amount(value) + ' MT'
 
-export function PackagingRanking({ name, rows, categories, measures, select, empty }: {
+export function PackagingRanking({ name, rows, categories, measures, select, empty, footprintTotal, renderHeader }: {
   name: string; rows: RecordRow[]; categories: string[]; measures: Measure[]; select: (name: string) => void; empty: ReactNode
+  footprintTotal?: number
+  renderHeader?: (totals: Values) => ReactNode
 }) {
   const groups = new Map<string, { parts: Map<string, Values>; totals: Values }>()
   for (const row of rows) {
@@ -32,6 +35,13 @@ export function PackagingRanking({ name, rows, categories, measures, select, emp
   const top = [...groups].filter(([, group]) => rank(group.totals) !== -Infinity)
     .sort(([a, x], [b, y]) => rank(y.totals) - rank(x.totals) || a.localeCompare(b)).slice(0, 10)
   const paired = measures.length > 1
+  const chartTotals: Values = {}
+  if (renderHeader) for (const [, group] of top) {
+    for (const measure of measures) {
+      const value = group.totals[measure]
+      if (value != null) chartTotals[measure] = (chartTotals[measure] ?? 0) + value
+    }
+  }
   const stackOrder = [...categories].reverse()
   const stackEnds = measures.map(measure => top.map(([, group]) => {
     const value = (category: string) => group.parts.get(category)?.[measure]
@@ -42,6 +52,7 @@ export function PackagingRanking({ name, rows, categories, measures, select, emp
   }))
 
   return <>
+    {renderHeader?.(chartTotals)}
     <div className="packaging-chart-key">
       <ul className="consumption-legend packaging-chart-legend" aria-label="Category colors">
         {categories.map(category => <li key={category}><i style={{ background: color(category) }} />{category}</li>)}
@@ -62,7 +73,8 @@ export function PackagingRanking({ name, rows, categories, measures, select, emp
             value: quantity(group.parts.get(category)?.[measure]), color: color(category),
           })))
           const totals = measures.map(measure => ({ label: 'Total ' + labels[measure], value: quantity(group.totals[measure]) }))
-          return tooltipCard(title, [...totals, ...entries])
+          const share = footprintTotal ? ' · ' + percent.format((group.totals.footprint ?? 0) / footprintTotal) : ''
+          return tooltipCard(title + share, [...totals, ...entries])
         } },
       xAxis: { type: 'value', splitNumber: 4, axisLabel: { formatter: (value: number) => compact.format(value) },
         splitLine: { lineStyle: { type: 'dashed', color: '#dce6f0' } } },
