@@ -157,8 +157,8 @@ const kind = z.enum(['sales','procured'])
 const pageFields = z.object({
   page:z.coerce.number().int().min(0).max(100000).default(0),
   search:z.string().trim().max(160).default(''),
+  pageSize:z.coerce.number().int().min(1).max(1500).default(50),
 })
-const pageSize = 50
 
 reports.get('/:kind', async (req, res) => {
   const section = sections[kind.parse(req.params.kind)]
@@ -170,7 +170,7 @@ reports.get('/:kind/:sheet', async (req, res) => {
   const section = sections[kind.parse(req.params.kind)]
   const sheet = section.sheets.find(item => item.id === req.params.sheet)
   if (!sheet) return res.status(404).json({ error: 'Report sheet unavailable.' })
-  const { page, search } = pageFields.parse(req.query)
+  const { page, search, pageSize } = pageFields.parse(req.query)
   const { rows: [result] } = await db().query(`${section.source},
     report_rows AS MATERIALIZED (
       SELECT data, row_number() OVER () position FROM (${sheet.sql}) sheet_rows

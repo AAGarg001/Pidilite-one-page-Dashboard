@@ -15,7 +15,7 @@ export async function exportMaterials(
   if (type === 'excel') {
     const { default: ExcelJS } = await import('exceljs')
     const workbook = new ExcelJS.Workbook()
-    const sheet = workbook.addWorksheet(title, { views: [{ state: 'frozen', ySplit: 1 }] })
+    const sheet = workbook.addWorksheet(title.replace(/[\\/*?:\[\]]/g, '-').slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] })
     sheet.columns = columns.map(([key, header]) => ({
       key, header, width: key === 'materialDescription' || key === 'vendor' ? 52 : Math.max(15, header.length + 4),
     }))

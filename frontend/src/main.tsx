@@ -101,13 +101,14 @@ function App() {
     setQuarter(0)
   }
   async function runExport(format: 'pdf' | 'png') {
-    if (!fy || !report.current || exporting) return
+    const target = procured ? report.current : document.getElementById('dashboard-page-export')
+    if (!target || (procured && !fy) || exporting) return
     setExportError('')
     setExporting(true)
     try {
       // Allow ECharts and Recharts to mount and measure charts below the fold.
       await new Promise<void>(resolve => window.setTimeout(resolve, 280))
-      if (report.current) await exportDashboard(report.current, fy, format)
+      await exportDashboard(target, procured && fy ? fy : hash.slice(1) || 'dashboard', format)
     } catch {
       setExportError('The dashboard could not be downloaded. Please try again.')
     } finally {
@@ -168,7 +169,18 @@ function App() {
             <Pivot key={params.toString()} fy={fy} months={summary.data.months} />
             <Trend data={summary.data} /><Distribution key={`distribution-${params}`} data={summary.data} /></>}
       <footer><span>Pidilite · Plastic Procurement</span><a href="#overview">Back to overview <ArrowDown className="rotate-180" /></a></footer>
-    </main></ExportingDashboard.Provider></> : hash === "#users" ? <Users /> : isFootprint ? <Footprint query={footprint} /> : hash === '#packaging' ? <PackagingDashboard /> : hash === '#consumption' ? <Consumption /> : hash === '#upload' ? <DataUpload /> : hash === '#report' ? <Report /> : <Upcoming route={hash} />}</div>
+    </main></ExportingDashboard.Provider></> : <>
+      <header className="topbar"><div className="topbar-inner">
+        <div className="report-downloads" aria-label="Download page" style={{ marginInlineStart: 'auto' }}>
+          <Button className="pdf-download" aria-label="Download page PDF" disabled={exporting} onClick={() => runExport('pdf')}><FileText /><span>PDF</span></Button>
+          <Button className="image-download" aria-label="Download page PNG" disabled={exporting} onClick={() => runExport('png')}><ImageDown /><span>PNG</span></Button>
+        </div>
+      </div></header>
+      {exportError && <p role="alert">{exportError}</p>}
+      <ExportingDashboard.Provider value={exporting}><div id="dashboard-page-export">
+        {hash === "#users" ? <Users /> : isFootprint ? <Footprint query={footprint} /> : hash === '#packaging' ? <PackagingDashboard /> : hash === '#consumption' ? <Consumption /> : hash === '#upload' ? <DataUpload /> : hash === '#report' ? <Report /> : <Upcoming route={hash} />}
+      </div></ExportingDashboard.Provider>
+    </>}</div>
     <Definitions data={summary.data} dialog={dialog} />
   </div>{introShowing && <Intro onDone={() => setIntroShowing(false)} />}</>
 }

@@ -9,10 +9,13 @@ export function download(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
 
-export async function exportDashboard(element: HTMLElement, fy: number, type: 'pdf' | 'png') {
+export async function exportDashboard(element: HTMLElement, page: number | string, type: 'pdf' | 'png') {
   const { default: capture } = await import('html2canvas-pro')
   await document.fonts.ready
-  const scale = Math.min(2, 8000 / Math.max(element.scrollHeight, element.scrollWidth))
+  const scrollAreas = '.report-table-scroll, .formula-content, .consumption-moc-plot'
+  const extraHeight = Array.from(element.querySelectorAll(scrollAreas))
+    .reduce((height, node) => height + Math.max(0, node.scrollHeight - node.clientHeight), 0)
+  const scale = Math.min(2, 10000 / Math.max(element.scrollHeight + extraHeight, element.scrollWidth))
   let sections: number[] = []
   const canvas = await capture(element, {
     scale,
@@ -20,9 +23,13 @@ export async function exportDashboard(element: HTMLElement, fy: number, type: 'p
     onclone: async document => {
       const main = document.getElementById(element.id)!
       main.querySelectorAll('[data-export-hide], details:not([open])').forEach(node => node.remove())
+      main.querySelectorAll<HTMLElement>(scrollAreas).forEach(node => {
+        node.style.maxHeight = 'none'
+        node.style.overflowY = 'visible'
+      })
       const style = document.createElement('style')
       style.textContent = `
-        #dashboard-report *, #dashboard-report *::before, #dashboard-report *::after {
+        #${element.id} *, #${element.id} *::before, #${element.id} *::after {
           animation: none !important;
           transition: none !important;
           letter-spacing: normal !important;
@@ -62,11 +69,11 @@ export async function exportDashboard(element: HTMLElement, fy: number, type: 'p
       main.prepend(header)
       await image.decode()
       const top = main.getBoundingClientRect().top
-      sections = Array.from(main.querySelectorAll<HTMLElement>(':scope > section, :scope > .distribution'),
+      sections = Array.from(main.querySelectorAll<HTMLElement>('section, :scope > .distribution'),
         node => Math.round((node.getBoundingClientRect().top - top) * scale))
     },
   })
-  const filename = 'pidilite-dashboard-FY' + fy
+  const filename = typeof page === 'number' ? 'pidilite-dashboard-FY' + page : 'pidilite-' + page
   if (type === 'png') {
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve))
     if (!blob) throw new Error('Image could not be encoded.')

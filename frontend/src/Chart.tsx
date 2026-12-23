@@ -8,7 +8,7 @@ import { useChartReveal } from './chartReveal'
 use([BarChart, HeatmapChart, LineChart, PieChart, GridComponent, TooltipComponent, VisualMapComponent, MarkPointComponent, AriaComponent, CanvasRenderer])
 export type ChartOption = EChartsCoreOption
 export function Chart({ option, name, height, onSelect, selectSeries = 'series.bar', revealAt, eager = false }: {
-  revealAt?: number; option: ChartOption; name: string; height: number | '100%'; onSelect?: (index: number) => void
+  revealAt?: number; option: ChartOption; name: string; height: number | '100%'; onSelect?: (index: number, seriesIndex: number) => void
   eager?: boolean
   selectSeries?: 'series' | 'series.bar' | 'series.pie'
 }) {
@@ -57,7 +57,7 @@ export function Chart({ option, name, height, onSelect, selectSeries = 'series.b
   useEffect(() => {
     const instance = chart.current
     if (!instance || !onSelect) return
-    const select = ({ dataIndex }: { dataIndex: number }) => onSelect(dataIndex)
+    const select = ({ dataIndex, seriesIndex = 0 }: { dataIndex: number; seriesIndex?: number }) => onSelect(dataIndex, seriesIndex)
     instance.on('click', selectSeries, select)
     return () => { instance.off('click', select) }
   }, [onSelect, ready, selectSeries])

@@ -2,6 +2,7 @@
 .report-page .report-banner { align-items: center; gap: 12px; }
 .report-banner p { margin: 2px 0 0; color: var(--text-secondary); }
 .report-banner-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.report-banner-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .report-page .report-formula-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px;
   padding: 6px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);

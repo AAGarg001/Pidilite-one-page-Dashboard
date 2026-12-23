@@ -4,6 +4,8 @@ import { ArrowUpRight, Building2, ChartNoAxesColumnIncreasing, ChevronLeft, Chev
 import { KpiNumber } from './KpiNumber'
 import { api } from './model'
 import { Chart } from './Chart'
+import { FileSpreadsheet, FileText } from 'lucide-react'
+import { exportMaterials } from './materialExport'
 import { amount, FootprintBars, FootprintDonut, FootprintShare, tooltipCard, type FootprintAmount, type FootprintPart } from './ConsumptionCharts'
 import { ConsumptionFilters, consumptionPeriodFactor, defaultConsumptionFilters } from './ConsumptionFilters'
 import './composition-details.css'
@@ -77,7 +79,24 @@ export function DetailDialog({ table, close, status }: { table: Table; close: ()
   const titleId = useId()
   const [query, search] = useState('')
   const [page, setPage] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState(false)
   const filtered = table.rows.filter(row => row.labels.some(label => label.toLowerCase().includes(query.trim().toLowerCase())))
+  async function downloadDetails(type: 'excel' | 'pdf') {
+    setExporting(true)
+    setExportError(false)
+    try {
+      const columns = table.columns.map((label, index) => [String(index), label] as const)
+      const records = filtered.map(row => Object.fromEntries(
+        [...row.labels, ...row.values].map((value, index) => [String(index), value ?? '']),
+      ))
+      await exportMaterials(type, table.title.replace(/[^\p{L}\p{N}-]+/gu, '-'), table.source, columns, records, table.title)
+    } catch {
+      setExportError(true)
+    } finally {
+      setExporting(false)
+    }
+  }
   const perPage = 15
   const start = page * perPage
   useEffect(() => { ref.current?.showModal() }, [])
@@ -86,9 +105,13 @@ export function DetailDialog({ table, close, status }: { table: Table; close: ()
     <div className="pc-sheet">
       <header>
         <div><p>{table.source}</p><h2 id={titleId}>{table.title}</h2>{table.total !== undefined && <strong>{amount(table.total)} t total footprint</strong>}</div>
-        <div className="pc-actions"><button className="pc-close" aria-label={table.source === 'GRN Dump' ? 'Close procurement details' : 'Close footprint details'}
+        <div className="pc-actions">
+          <button className="excel-download" type="button" aria-label="Download details Excel" disabled={exporting || !filtered.length} onClick={() => downloadDetails('excel')}><FileSpreadsheet /></button>
+          <button className="pdf-download" type="button" aria-label="Download details PDF" disabled={exporting || !filtered.length} onClick={() => downloadDetails('pdf')}><FileText /></button>
+          <button className="pc-close" aria-label={table.source === 'GRN Dump' ? 'Close procurement details' : 'Close footprint details'}
           onClick={() => ref.current?.close()}><X aria-hidden="true" /></button></div>
       </header>
+      {exportError && <p role="alert">Could not download the details. Please try again.</p>}
       {table.rows.length > perPage && <div className="pc-tools">
         <label><Search aria-hidden="true" /><input type="search" aria-label="Search footprint details" placeholder="Search details"
           value={query} onChange={event => { search(event.target.value); setPage(0) }} /></label>
@@ -266,10 +289,11 @@ function Business({ data, open, filters }: { data: ConsumptionData; open: OpenDe
   const factor = consumptionPeriodFactor(filters)
   const years = [...history.map(query => query.data ? periodData(query.data, factor) : undefined), data]
   const yearLabels = [...earlierYears, data.fy]
-  const categories = ['I', 'II', 'III']
-  const parts = categories.map(category => ({
-    label: categoryLabel(category), color: categoryColor(category),
-    values: years.map(year => year?.categories.find(row => row.name === category)?.fp ?? null),
+  const businessCodes = [...new Set(years.flatMap(year => year?.divisions.map(row => row.name) ?? []))]
+  const yearColors = ['#02438f', '#2197be', '#d49d08', '#5375bd', '#267d6a']
+  const parts = yearLabels.map((label, index) => ({
+    label, color: yearColors[(yearLabels.length - 1 - index) % yearColors.length],
+    values: businessCodes.map(code => years[index]?.divisions.find(row => row.name === code)?.fp ?? null),
   }))
   const failed = history.filter(query => query.isError)
   return <Section id="consumption-business" title="Business Category Year on Year Analysis" source="BOM" icon={<Building2 aria-hidden="true" />}>
@@ -280,26 +304,33 @@ function Business({ data, open, filters }: { data: ConsumptionData; open: OpenDe
         onClick={() => failed.forEach(query => query.refetch())}>Retry</button></p>}
       {!earlierYears.length && <p className="consumption-trend-note">One financial year is available for this view.</p>}
       <Chart name="Business category year-over-year footprint trend" height={280} selectSeries="series"
-        onSelect={index => {
-          const year = years[index]
-          if (year?.details.length) open(bomTable('Footprint · ' + year.fy, year.details,
+        onSelect={(index, seriesIndex) => {
+          const year = years[seriesIndex]
+          const code = businessCodes[index]
+          const rows = year?.details.filter(row => row.division === code)
+          if (year && rows?.length) open(bomTable('Business code ' + code + ' · ' + year.fy, rows,
             [['division', 'Business code'], ['category', 'Category'], ['moc', 'MOC']]))
         }}
         option={{
-          grid: { left: 52, right: 26, top: 18, bottom: 40 },
+          grid: { left: 55, right: 26, top: 25, bottom: 40 },
           tooltip: { trigger: 'axis', confine: true, renderMode: 'html', padding: 0, borderWidth: 0,
             formatter: (items: { dataIndex: number }[]) => {
               const index = items[0]?.dataIndex
-              const year = years[index]
-              return year ? tooltipCard(year.fy, parts.map(part => ({
+              const code = businessCodes[index]
+              return code ? tooltipCard('Business code ' + code, parts.map(part => ({
                 label: part.label, color: part.color, value: part.values[index] == null ? '—' : amount(part.values[index]) + ' t',
-              })), amount(year.total) + ' t') : ''
+              }))) : ''
             } },
-          xAxis: { type: 'category', boundaryGap: yearLabels.length === 1, data: yearLabels },
+          xAxis: { type: 'category', boundaryGap: true, data: businessCodes,
+            axisLabel: { width: 70, overflow: 'truncate', rotate: businessCodes.length > 8 ? 30 : 0 } },
           yAxis: { type: 'value', axisLabel: { formatter: (value: number) => amount(value) }, splitLine: { lineStyle: { color: '#dce6f0' } } },
           series: parts.map(part => ({
             type: 'line', name: part.label, data: part.values, itemStyle: { color: part.color },
             symbol: 'circle', symbolSize: 9, showSymbol: true, lineStyle: { width: 3 },
+            label: yearLabels.length === 1 && businessCodes.length <= 8 ? {
+              show: true, position: 'top', color: part.color,
+              formatter: ({ value }: { value: number }) => amount(value) + ' t',
+            } : undefined,
           })),
         }} />
     </div>

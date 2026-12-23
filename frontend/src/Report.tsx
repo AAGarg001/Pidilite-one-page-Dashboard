@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChartNoAxesCombined, ChevronLeft, ChevronRight, FileSpreadsheet, Search, ShoppingCart, Sigma } from 'lucide-react'
 import { Tabs } from './components/ui/tabs'
 import { api } from './model'
+import { download } from './dashboardExport'
 import { ProcurementFormula } from './ProcurementFormula'
 import { SalesFormula } from './SalesFormula'
 import './report.css'
@@ -136,6 +137,8 @@ function SheetTable({ type, sheet, availability }: { type: ReportType; sheet: Sh
 export function Report() {
   const [type, setType] = useState<ReportType>('sales')
   const [showFormula, setShowFormula] = useState(false)
+  const [exportStatus, setExportStatus] = useState('')
+  const [exporting, setExporting] = useState(false)
   const [sheets, setSheets] = useState<Partial<Record<ReportType, string>>>({})
   const sales = useQuery({ queryKey: ['report', 'sales'], queryFn: ({ signal }) => api<ReportOverview>('reports/sales', signal) })
   const procured = useQuery({ queryKey: ['report', 'procured'], queryFn: ({ signal }) => api<ReportOverview>('reports/procured', signal) })
@@ -143,6 +146,35 @@ export function Report() {
   const overview = query.data
   const sheet = overview?.sheets.find(item => item.id === sheets[type]) ?? overview?.sheets[0]
   const SourceIcon = type === 'sales' ? ChartNoAxesCombined : ShoppingCart
+  async function downloadWorkbook() {
+    if (!overview || exporting) return
+    setExporting(true)
+    const { signal } = new AbortController()
+    try {
+      const { default: ExcelJS } = await import('exceljs')
+      const workbook = new ExcelJS.Workbook()
+      for (const item of overview.sheets) {
+        setExportStatus('Preparing ' + item.name + '…')
+        const worksheet = workbook.addWorksheet(item.name.slice(0, 31), { views: [{ state: 'frozen', ySplit: 1 }] })
+        const endpoint = `reports/${type}/${item.id}?pageSize=1500&page=`
+        const first = await api<ReportRows>(endpoint + '0', signal)
+        worksheet.columns = first.columns.map(header => ({ header, width: Math.min(48, Math.max(17, header.length + 4)) }))
+        worksheet.getRow(1).font = { bold: true }
+        worksheet.addRows(first.rows)
+        for (let page = 1; page * first.pageSize < first.total; page += 1) {
+          const result = await api<ReportRows>(endpoint + page, signal)
+          worksheet.addRows(result.rows)
+        }
+      }
+      const bytes = new Uint8Array(await workbook.xlsx.writeBuffer())
+      download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `pidilite-${type}-report.xlsx`)
+      setExportStatus('')
+    } catch {
+      setExportStatus('Could not download the report. Please try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return <main className="fp report-page">
     <header className="fp-banner report-banner">
@@ -150,10 +182,15 @@ export function Report() {
       <div className="report-banner-controls">
         <Tabs tabs={types} value={type} onValueChange={setType} label="Report source"
           containerClassName="report-tabs" activeTabClassName="report-tab-active" />
+        <div className="report-banner-actions" data-export-hide>
+        <button className="report-formula-button" type="button" aria-label="Download report Excel"
+          disabled={!overview || exporting} onClick={downloadWorkbook}><FileSpreadsheet aria-hidden="true" />Excel</button>
         <button className="report-formula-button" type="button" aria-pressed={showFormula}
           onClick={() => setShowFormula(value => !value)}><Sigma aria-hidden="true" />Formula</button>
+        </div>
       </div>
     </header>
+    {exportStatus && <p className="report-status" role="status" data-export-hide>{exportStatus}</p>}
     {showFormula ? <section className="fp-card report-formula" aria-label={type === 'sales' ? 'Sales Formula' : 'Procurement Formula'}>
       {type === 'procured' ? <ProcurementFormula /> : <SalesFormula />}
     </section> : <>
