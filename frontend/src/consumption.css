@@ -291,6 +291,8 @@
 .consumption-moc-plot > [role=img] { position: relative; inset: auto; }
 .consumption-reset-format { color: var(--brand-primary); text-decoration: underline; font-size: var(--fp-label); }
 .consumption-trend-note { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--fp-helper); }
+.consumption-business-breakdown { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
+.consumption-business-breakdown li { padding: 5px 9px; border-radius: 8px; background: var(--surface-blue); }
 .consumption-mis tbody .consumption-format-row { cursor: pointer; }
 .consumption-mis tbody .consumption-format-row:is(:hover, [data-selected=true]) { background: var(--surface-blue); }
 

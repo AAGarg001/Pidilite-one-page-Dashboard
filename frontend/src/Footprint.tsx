@@ -57,6 +57,11 @@ function Panel({title,children,material,heading,composition=false,regional=false
 }
 
 const palette = ['#02438f','#3d99cb','#d9a100','#7868b3','#32937f','#c26d49']
+const businessBreakdownPalettes = [
+  ['#881337', '#A78BFA', '#FDBA74'],
+  ['#BE185D', '#2AB7CA', '#FFBF69'],
+  ['#b65d35', '#687a9e', '#9d79bf'],
+]
 const categoryTitle = (name:string) => /^[IV]+$/.test(name) ? 'Cat '+name : name
 const pct = (value:number, total:number) => total ? (value/total*100).toFixed(1)+'%' : '0.0%'
 
@@ -148,6 +153,7 @@ function BusinessComparison({rows,weights}:{rows:Row[];weights:number[]}){
 }
 
 function BusinessBreakdown({rows,m,weight}:{rows:Row[];m:number;weight:number}){
+  const colors=businessBreakdownPalettes[m]
   const divisions=group(rows,'division').map(row=>({...row,fp:row.fp*weight}))
   const divisionTotals=new Map(divisions.map(({name,fp})=>[name,fp]))
   const categoryTotals=new Map<string,Map<string,number>>()
@@ -160,7 +166,7 @@ function BusinessBreakdown({rows,m,weight}:{rows:Row[];m:number;weight:number}){
   }
   const parts=(m?splits[m].map(([name])=>name):group(rows,'category').map(row=>row.name)).map((name,index)=>({
     label:m?name+' (estimate)':categoryTitle(name),
-    color:palette[index%palette.length],
+    color:colors[index%colors.length],
     values:divisions.map(({name:division,fp})=>m
       ?fp*splits[m][index][1]/totals[m]
       :categoryTotals.get(division)?.get(name)??0),
@@ -273,8 +279,8 @@ function Report({data}:{data:Row[]}){
               onChange={value=>update({[k]:value})}/>
           </label>)}
         </div>
-      <div className="fp-material"><b><List size={16}/> Material</b><div className="fp-switch">
-        {['All materials',...materials].map((v,i)=><button type="button" key={v} aria-pressed={material===i-1} onClick={()=>{update({material:i-1});setFilters(old=>({...old,material:i-1}))}}>{v}</button>)}
+      <div className="fp-material"><b><List size={16}/> Packaging</b><div className="fp-switch">
+        {['All Packaging',...materials].map((v,i)=><button type="button" key={v} aria-pressed={material===i-1} onClick={()=>{update({material:i-1});setFilters(old=>({...old,material:i-1}))}}>{v}</button>)}
       </div><output aria-live="polite">{count} Filter{count===1?'':'s'} Applied</output></div>
       {period!=='Full year'&&<p role="status">Estimated period · No monthly records. Annual figures are spread evenly over April–March ({number(factor*100)}%).</p>}
       </form>

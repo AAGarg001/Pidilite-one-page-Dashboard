@@ -1,11 +1,14 @@
 import logo from './assets/pidilite-official.jpg'
 
-export function download(blob: Blob, filename: string) {
+export const downloadEvent = 'pidilite:download'
+
+export function download(blob: Blob, filename: string, title = filename) {
   const href = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = href
   link.download = filename
   link.click()
+  window.dispatchEvent(new CustomEvent(downloadEvent, { detail: { filename, title } }))
   window.setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
 
@@ -74,10 +77,11 @@ export async function exportDashboard(element: HTMLElement, page: number | strin
     },
   })
   const filename = typeof page === 'number' ? 'pidilite-dashboard-FY' + page : 'pidilite-' + page
+  const title = element.querySelector('h1')?.textContent?.trim() || filename
   if (type === 'png') {
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve))
     if (!blob) throw new Error('Image could not be encoded.')
-    download(blob, filename + '.png')
+    download(blob, filename + '.png', title)
     return
   }
   const { jsPDF } = await import('jspdf')
@@ -100,5 +104,5 @@ export async function exportDashboard(element: HTMLElement, page: number | strin
     pdf.addImage(slice.toDataURL('image/jpeg', .94), 'JPEG', margin, margin, width, slice.height / slice.width * width)
     offset = end
   }
-  pdf.save(filename + '.pdf')
+  download(pdf.output('blob'), filename + '.pdf', title)
 }

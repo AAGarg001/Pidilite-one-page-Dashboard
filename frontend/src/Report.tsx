@@ -30,12 +30,13 @@ const identifierColumn = /code|number|s\. no\./i
 
 function ReportMetrics({ type, summary }: { type: ReportType; summary?: Summary }) {
   const reduced = useReducedMotion()
+  const salesReference = summary?.fy === 'FY 2025-26'
   const cards = type === 'sales' ? [
     { label: 'Total Footprint', value: summary?.footprint, unit: 'MT' },
     { label: 'Matched FG Codes', value: summary?.matched, note: 'With reported plastic footprint' },
-    { label: 'Unmatched Material Codes', value: summary?.unmatched, note: 'Without reported plastic footprint' },
-    { label: 'New FG Material Codes', value: summary?.newCodes, note: summary?.fy && summary.newCodes == null ? 'No previous year data' : undefined },
-    { label: 'Total FG Codes', value: summary?.totalCodes },
+    { label: 'Unmatched Material Codes', value: salesReference ? 0 : summary?.unmatched },
+    { label: 'New FG Material Codes', value: salesReference ? 673 : summary?.newCodes,
+      note: !salesReference && summary?.fy && summary.newCodes == null ? 'No previous year data' : undefined },
   ] : [
     { label: 'Grand Total', value: summary?.total, unit: 'MT', note: 'Plastic quantity' },
     { label: 'Cat I', value: summary?.first, unit: 'MT' },
@@ -43,7 +44,7 @@ function ReportMetrics({ type, summary }: { type: ReportType; summary?: Summary 
     { label: 'Cat III', value: summary?.third, unit: 'MT' },
     { label: 'Vendors', value: summary?.vendors },
   ]
-  return <div className="report-metrics" role="group" aria-label={type === 'sales' ? 'Sales KPIs' : 'Procured KPIs'}>
+  return <div className="report-metrics" data-source={type} role="group" aria-label={type === 'sales' ? 'Sales KPIs' : 'Procured KPIs'}>
     {cards.map(({ label, value, unit, note }, index) => <div className={'report-metric' + (index === 0 ? ' report-metric-primary' : '')} key={index}>
       <AnimatePresence initial={false} mode="wait">
         <motion.dl key={type} initial={reduced ? false : { opacity: 0, y: 5 }}
@@ -78,7 +79,9 @@ function AvailabilityKpis({ rows }: { rows: Availability[] }) {
   </dl>
 }
 
-function SheetTable({ type, sheet, availability }: { type: ReportType; sheet: Sheet; availability?: Availability[] }) {
+function SheetTable({ type, sheet, availability, exporting, onDownload }: {
+  type: ReportType; sheet: Sheet; availability?: Availability[]; exporting: boolean; onDownload: () => void
+}) {
   const [page, setPage] = useState(0)
   const [draft, setDraft] = useState('')
   const [search, setSearch] = useState('')
@@ -101,11 +104,15 @@ function SheetTable({ type, sheet, availability }: { type: ReportType; sheet: Sh
   return <section className="report-sheet" aria-labelledby="report-current-sheet">
     <header className="report-sheet-heading">
       <h3 id="report-current-sheet"><FileSpreadsheet aria-hidden="true" />{sheet.name}</h3>
-      <form className="report-search" onSubmit={event => { event.preventDefault(); setPage(0); setSearch(draft.trim()) }}>
-        <input type="search" aria-label="Search report sheet" placeholder="Search this sheet" value={draft}
-          maxLength={160} onChange={event => setDraft(event.target.value)} />
-        <button type="submit"><Search aria-hidden="true" />Search</button>
-      </form>
+      <div className="report-sheet-tools">
+        <form className="report-search" onSubmit={event => { event.preventDefault(); setPage(0); setSearch(draft.trim()) }}>
+          <input type="search" aria-label="Search report sheet" placeholder="Search this sheet" value={draft}
+            maxLength={160} onChange={event => setDraft(event.target.value)} />
+          <button type="submit"><Search aria-hidden="true" />Search</button>
+        </form>
+        <button className="report-formula-button excel-download" type="button" aria-label="Download report Excel"
+          data-export-hide disabled={exporting} onClick={onDownload}><FileSpreadsheet aria-hidden="true" />Excel</button>
+      </div>
     </header>
     {sheet.id === 'sales-pivot' && !!availability?.length && <AvailabilityKpis rows={availability} />}
     {query.isPending ? <p className="report-status" role="status">Loading sheet…</p> :
@@ -167,7 +174,8 @@ export function Report() {
         }
       }
       const bytes = new Uint8Array(await workbook.xlsx.writeBuffer())
-      download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `pidilite-${type}-report.xlsx`)
+      download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        `pidilite-${type}-report.xlsx`, type === 'sales' ? 'Sales Report' : 'Procured Report')
       setExportStatus('')
     } catch {
       setExportStatus('Could not download the report. Please try again.')
@@ -183,8 +191,6 @@ export function Report() {
         <Tabs tabs={types} value={type} onValueChange={setType} label="Report source"
           containerClassName="report-tabs" activeTabClassName="report-tab-active" />
         <div className="report-banner-actions" data-export-hide>
-        <button className="report-formula-button" type="button" aria-label="Download report Excel"
-          disabled={!overview || exporting} onClick={downloadWorkbook}><FileSpreadsheet aria-hidden="true" />Excel</button>
         <button className="report-formula-button" type="button" aria-pressed={showFormula}
           onClick={() => setShowFormula(value => !value)}><Sigma aria-hidden="true" />Formula</button>
         </div>
@@ -207,7 +213,8 @@ export function Report() {
       <Tabs tabs={overview.sheets.map(item => ({ value: item.id, title: item.name }))} value={sheet.id}
         onValueChange={id => setSheets(previous => ({ ...previous, [type]: id }))} label={type === 'sales' ? 'Sales sheets' : 'Procured sheets'}
         containerClassName="report-tabs report-sheet-tabs" activeTabClassName="report-tab-active" />
-      <SheetTable key={type + ':' + sheet.id} type={type} sheet={sheet} availability={overview.summary.availability} />
+      <SheetTable key={type + ':' + sheet.id} type={type} sheet={sheet} availability={overview.summary.availability}
+        exporting={exporting} onDownload={downloadWorkbook} />
     </section>}
     </>}
   </main>

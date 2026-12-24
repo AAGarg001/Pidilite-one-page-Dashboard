@@ -159,6 +159,10 @@ test('monthly bars open material records and report downloads work', async ({ pa
   expect(scoped.count).toBeLessThan(allMaterialCount)
   await expect(dialog).toContainText(vendor)
   await expect(dialog.locator('tbody tr').first()).toBeVisible()
+  const excelPending = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download material details Excel' }).click()
+  expect((await excelPending).suggestedFilename()).toMatch(/\.xlsx$/)
+  await expect(dialog.locator('.download-toast')).toContainText(/Your Excel Material Details.* is downloaded\./)
   await page.keyboard.press('Escape')
   await vendors.getByRole('button', { name: 'All vendors', exact: true }).click()
   await expect(plastic).toHaveAttribute('aria-label', allVendorsBar)
@@ -170,6 +174,9 @@ test('monthly bars open material records and report downloads work', async ({ pa
     await page.getByRole('button', { name: label }).click()
     const download = await pending
     expect(download.suggestedFilename()).toBe(filename)
+    await expect(page.locator('.download-toast')).toContainText(
+      'Your ' + (signature === 'PNG' ? 'PNG' : 'PDF') + ' Plastic Packaging Procurement Dashboard is downloaded.',
+    )
     const bytes = await readFile(await download.path())
     expect(bytes.subarray(0, 8).toString()).toContain(signature)
     if (signature === 'PNG') expect(bytes.readUInt32BE(20)).toBeGreaterThan(2000)

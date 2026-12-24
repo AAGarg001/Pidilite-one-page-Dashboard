@@ -76,7 +76,8 @@ function MaterialRows({ fy, selection, onClose }: { fy: number; selection: Selec
         }
       }
       if (rows.length !== first.count) throw new Error('Could not load all material records. Please retry.')
-      await exportMaterials(type, `pidilite-material-details-${month}-${metric}`, subtitle, first.columns ?? columns, rows.map(row => row.material))
+      await exportMaterials(type, `pidilite-material-details-${month}-${metric}`, subtitle, first.columns ?? columns,
+        rows.map(row => row.material), 'Material Details', 'Material Details · ' + monthLabel(month))
     } catch (error) {
       if (!controller.signal.aborted) setExportError(error instanceof Error ? error.message : 'Material download failed.')
     } finally {

@@ -6,6 +6,7 @@ import { Consumption } from './Consumption'
 import { PackagingDashboard } from './PackagingDashboard'
 import { ExportingDashboard } from './chartReveal'
 import { exportDashboard } from './dashboardExport'
+import { DownloadToast } from './DownloadToast'
 import { Intro, shouldPlayIntro } from './Intro'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/manrope'
@@ -185,4 +186,4 @@ function App() {
   </div>{introShowing && <Intro onDone={() => setIntroShowing(false)} />}</>
 }
 
-createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><App /></QueryClientProvider>)
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={client}><App /><DownloadToast /></QueryClientProvider>)

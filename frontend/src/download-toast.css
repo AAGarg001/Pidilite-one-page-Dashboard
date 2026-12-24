@@ -1,0 +1,31 @@
+.download-toast {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 16px 16px auto auto;
+  margin: 0;
+  width: min(410px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid var(--toast-border);
+  border-radius: 12px;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  box-shadow: 0 8px 26px #16365525;
+}
+.download-toast:popover-open {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  animation: download-toast-in .27s ease-out both, download-toast-out .25s ease-in 2.25s forwards;
+}
+.download-toast[data-format=excel] { --toast-fg:#116346; --toast-bg:#e8f6ed; --toast-border:#b7dfc8; }
+.download-toast[data-format=pdf] { --toast-fg:#9f354b; --toast-bg:#fcebef; --toast-border:#efc6d1; }
+.download-toast[data-format=png] { --toast-fg:#1e6791; --toast-bg:#e8f4fc; --toast-border:#bcddef; }
+.download-toast-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:8px; color:var(--toast-fg); background:#fffc; }
+.download-toast svg { width:17px; height:17px; }
+.download-toast strong { font-size:15px; overflow-wrap:anywhere; }
+.download-toast button { display:grid; place-items:center; width:29px; height:29px; border:0; border-radius:6px; background:transparent; color:#526684; cursor:pointer; }
+.download-toast button:hover { background:#eef4fa; }
+@keyframes download-toast-in { from { opacity:0; transform:translate(12px,-6px); } }
+@keyframes download-toast-out { to { opacity:0; transform:translateX(12px); } }
+@media (prefers-reduced-motion: reduce) { .download-toast:popover-open { animation:none; } }

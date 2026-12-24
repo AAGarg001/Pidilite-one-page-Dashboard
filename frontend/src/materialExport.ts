@@ -11,6 +11,7 @@ export async function exportMaterials(
   columns: MaterialColumns,
   records: MaterialRecord[],
   title = 'Material Details',
+  downloadTitle = title,
 ) {
   if (type === 'excel') {
     const { default: ExcelJS } = await import('exceljs')
@@ -28,7 +29,7 @@ export async function exportMaterials(
       }))
     }
     const bytes = await workbook.xlsx.writeBuffer()
-    download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename + '.xlsx')
+    download(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename + '.xlsx', downloadTitle)
     return
   }
 
@@ -103,5 +104,5 @@ export async function exportMaterials(
     pdf.setPage(page).setFontSize(8).setTextColor('#52647d')
     pdf.text(`${page} / ${pages}`, pageWidth - margin, pageEnd + 8, { align: 'right' })
   }
-  pdf.save(filename + '.pdf')
+  download(pdf.output('blob'), filename + '.pdf', downloadTitle)
 }

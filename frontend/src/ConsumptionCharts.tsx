@@ -29,7 +29,7 @@ const htmlTooltip = {
   transitionDuration: 0,
 }
 
-export function tooltipCard(title: string, entries: { label: string; value: string; color?: string }[], total?: string, note?: string) {
+export function tooltipCard(title: string, entries: { label: string; value: string; color?: string }[], total?: string, note?: string, headingDetail?: string) {
   const card = document.createElement('div')
   card.className = 'consumption-tooltip-card'
   card.setAttribute('role', 'status')
@@ -38,9 +38,9 @@ export function tooltipCard(title: string, entries: { label: string; value: stri
   const heading = document.createElement('strong')
   heading.textContent = title
   header.append(heading)
-  if (total) {
+  if (total || headingDetail) {
     const value = document.createElement('b')
-    value.textContent = 'Total ' + total
+    value.textContent = headingDetail ?? 'Total ' + total
     header.append(value)
   }
   card.append(header)

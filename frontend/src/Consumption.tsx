@@ -28,7 +28,7 @@ type ConsumptionData = {
   details: Detail[]
 }
 type TableRow = { labels: string[]; values: (number | null)[] }
-export type Table = { title: string; source: string; total?: number; columns: string[]; rows: TableRow[] }
+export type Table = { title: string; source: string; total?: number; share?: string; breakdown?: Amount[]; columns: string[]; rows: TableRow[] }
 type OpenDetails = (table: Table) => void
 
 const categoryColors: Record<string, string> = { I: '#02438f', II: '#3d99cb', III: '#e5ae00' }
@@ -104,13 +104,17 @@ export function DetailDialog({ table, close, status }: { table: Table; close: ()
     onClick={event => { if (event.target === event.currentTarget) ref.current?.close() }}>
     <div className="pc-sheet">
       <header>
-        <div><p>{table.source}</p><h2 id={titleId}>{table.title}</h2>{table.total !== undefined && <strong>{amount(table.total)} t total footprint</strong>}</div>
+        <div><p>{table.source}</p><h2 id={titleId}>{table.title}</h2>{table.total !== undefined && <strong>{amount(table.total)} t total footprint</strong>}
+          {table.share && <p>{table.share} of selected FY footprint</p>}</div>
         <div className="pc-actions">
-          <button className="excel-download" type="button" aria-label="Download details Excel" disabled={exporting || !filtered.length} onClick={() => downloadDetails('excel')}><FileSpreadsheet /></button>
-          <button className="pdf-download" type="button" aria-label="Download details PDF" disabled={exporting || !filtered.length} onClick={() => downloadDetails('pdf')}><FileText /></button>
+          <button className="excel-download" type="button" aria-label="Download details Excel" disabled={exporting || !filtered.length} onClick={() => downloadDetails('excel')}><FileSpreadsheet /><span>Excel</span></button>
+          <button className="pdf-download" type="button" aria-label="Download details PDF" disabled={exporting || !filtered.length} onClick={() => downloadDetails('pdf')}><FileText /><span>PDF</span></button>
           <button className="pc-close" aria-label={table.source === 'GRN Dump' ? 'Close procurement details' : 'Close footprint details'}
           onClick={() => ref.current?.close()}><X aria-hidden="true" /></button></div>
       </header>
+      {table.breakdown && <ul className="consumption-business-breakdown" aria-label="Category footprint breakdown">
+        {table.breakdown.map(row => <li key={row.name}>{row.name} <strong>{amount(row.fp)} t</strong></li>)}
+      </ul>}
       {exportError && <p role="alert">Could not download the details. Please try again.</p>}
       {table.rows.length > perPage && <div className="pc-tools">
         <label><Search aria-hidden="true" /><input type="search" aria-label="Search footprint details" placeholder="Search details"
@@ -290,12 +294,15 @@ function Business({ data, open, filters }: { data: ConsumptionData; open: OpenDe
   const years = [...history.map(query => query.data ? periodData(query.data, factor) : undefined), data]
   const yearLabels = [...earlierYears, data.fy]
   const businessCodes = [...new Set(years.flatMap(year => year?.divisions.map(row => row.name) ?? []))]
-  const yearColors = ['#02438f', '#2197be', '#d49d08', '#5375bd', '#267d6a']
+  const yearColors = ['#4ba8d8', '#02438f', '#d49d08', '#5375bd', '#267d6a']
   const parts = yearLabels.map((label, index) => ({
     label, color: yearColors[(yearLabels.length - 1 - index) % yearColors.length],
     values: businessCodes.map(code => years[index]?.divisions.find(row => row.name === code)?.fp ?? null),
   }))
   const failed = history.filter(query => query.isError)
+  const breakdown = (rows: Detail[]) => ['I', 'II', 'III'].map(category => ({
+    name: categoryLabel(category), fp: sum(rows.filter(row => row.category === category)),
+  }))
   return <Section id="consumption-business" title="Business Category Year on Year Analysis" source="BOM" icon={<Building2 aria-hidden="true" />}>
     <div className="consumption-yoy">
       <div className="fp-business-view"><h3>Trend Analysis</h3><Legend parts={parts}/></div>
@@ -308,8 +315,11 @@ function Business({ data, open, filters }: { data: ConsumptionData; open: OpenDe
           const year = years[seriesIndex]
           const code = businessCodes[index]
           const rows = year?.details.filter(row => row.division === code)
-          if (year && rows?.length) open(bomTable('Business code ' + code + ' · ' + year.fy, rows,
-            [['division', 'Business code'], ['category', 'Category'], ['moc', 'MOC']]))
+          if (year && rows?.length) open({
+            ...bomTable('Business code ' + code + ' · ' + year.fy, rows,
+              [['division', 'Business code'], ['category', 'Category'], ['moc', 'MOC']]),
+            share: share(sum(rows), year.total), breakdown: breakdown(rows),
+          })
         }}
         option={{
           grid: { left: 55, right: 26, top: 25, bottom: 40 },
@@ -317,9 +327,21 @@ function Business({ data, open, filters }: { data: ConsumptionData; open: OpenDe
             formatter: (items: { dataIndex: number }[]) => {
               const index = items[0]?.dataIndex
               const code = businessCodes[index]
-              return code ? tooltipCard('Business code ' + code, parts.map(part => ({
-                label: part.label, color: part.color, value: part.values[index] == null ? '—' : amount(part.values[index]) + ' t',
-              }))) : ''
+              if (!code) return ''
+              const entries = parts.flatMap((part, yearIndex) => {
+                const year = years[yearIndex]
+                const value = part.values[index]
+                return value == null || !year ? [] : [
+                  { label: part.label, color: part.color, value: amount(value) + ' t' +
+                    (years.length > 1 ? ' · ' + share(value, year.total) : '') },
+                  ...breakdown(year.details.filter(row => row.division === code)).map(row => ({
+                    label: row.name, color: categoryColor(row.name.slice(4)), value: amount(row.fp) + ' t',
+                  })),
+                ]
+              })
+              const value = parts[0].values[index]
+              const headingDetail = years.length === 1 && value != null ? share(value, data.total) + ' share' : undefined
+              return tooltipCard('Business code ' + code, entries, undefined, undefined, headingDetail)
             } },
           xAxis: { type: 'category', boundaryGap: true, data: businessCodes,
             axisLabel: { width: 70, overflow: 'truncate', rotate: businessCodes.length > 8 ? 30 : 0 } },

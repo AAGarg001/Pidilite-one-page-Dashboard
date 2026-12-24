@@ -105,7 +105,7 @@ function GroupVendors({ name, vendors, metric, onClose }: {
     try {
       await exportMaterials(type, `pidilite-vendors-${name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}-${metric}`, subtitle,
         [['vendor', 'Vendor Name'], ['quantity', heading]],
-        rows.map(row => ({ vendor: row.name, quantity: row.total[metric] ?? '' })), 'Material Group Vendors')
+        rows.map(row => ({ vendor: row.name, quantity: row.total[metric] ?? '' })), 'Material Group Vendors', name + ' · Vendor Details')
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'Vendor download failed.')
     } finally {

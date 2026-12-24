@@ -212,6 +212,10 @@ test('consumption shows all four analyses and their category controls', async ({
   await businessPlot.hover({ position: { x: trendBox.width * .1, y: trendBox.height / 2 } })
   await expect(businessTooltip.getByText(/^Business code 40$/)).toBeVisible()
   await expect(businessTooltip.getByText('FY 2025-26', { exact: true })).toBeVisible()
+  await expect(businessTooltip.getByText('37.0% share', { exact: true })).toBeVisible()
+  for (const category of ['Cat I', 'Cat II', 'Cat III']) {
+    await expect(businessTooltip.getByText(category, { exact: true })).toBeVisible()
+  }
   await expect(business.getByRole('img', { name: /bar and line chart/ })).toHaveCount(0)
   await expect(business.getByText(/Prior financial year unavailable/)).toHaveCount(0)
   await expect(page.getByText('Statewise footprint', { exact: true })).toHaveCount(0)

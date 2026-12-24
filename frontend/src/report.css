@@ -29,17 +29,18 @@
   font-size: var(--fp-helper); font-weight: 700;
 }
 .report-metrics { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin-top: 12px; }
-.report-metric { min-width: 0; min-height: 100px; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--background); }
-.report-metric-primary { color: var(--text-inverse); background: var(--brand-primary); border-color: var(--brand-primary); }
+.report-metrics[data-source=sales] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.report-metric { min-width: 0; min-height: 78px; padding: 9px 11px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--background); }
+.report-metric-primary { background: var(--surface-blue); }
 .report-metric dl { margin: 0; }
 .report-metric dt { font-size: var(--fp-label); font-weight: 700; }
-.report-metric dd { margin: 5px 0 0; font-size: clamp(18px, 2.1cqw, 28px); font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.report-metric dd { margin: 4px 0 0; color: #287baa; font-size: clamp(16px, 1.7cqw, 22px); font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
 .report-metric dd span, .report-metric dd small { font-size: var(--fp-helper); font-weight: 500; }
 .report-metric dd small { display: block; margin-top: 5px; }
-.fp .report-metric-primary small { color: var(--text-inverse); }
 .report-page .report-sheet-tabs { width: 100%; flex-wrap: wrap; }
 .report-sheet { margin-top: 12px; }
 .report-sheet-heading h3 { font-size: var(--fp-heading); }
+.report-sheet-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; margin-inline-start: auto; }
 .report-search { display: flex; flex-wrap: wrap; gap: 5px; max-width: 100%; }
 .report-search input { width: min(220px, 100%); min-width: 0; flex: 1 1 120px; padding: 7px 8px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--surface); }
 .report-page .report-search button, .report-page .report-pagination button {
@@ -148,9 +149,8 @@
 .report-page .formula-content .sales-reference-steps { padding-inline-start: 28px; }
 @media (max-width: 1150px) { .report-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-width: 600px) {
-  .report-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .report-metric-primary { grid-column: 1/-1; }
-  .report-metric { min-height: 84px; }
+  .report-metrics, .report-metrics[data-source=sales] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .report-metrics[data-source=procured] .report-metric-primary { grid-column: 1/-1; }
   .report-availability { grid-template-columns: minmax(0,1fr); }
   .formula-layout { grid-template-columns: minmax(0,1fr); }
   .formula-sidebar { padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--border-color); }
